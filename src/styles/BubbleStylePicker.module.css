@@ -1,0 +1,66 @@
+.picker {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+  width: 100%;
+}
+
+.option {
+  appearance: none;
+  border: 2px solid transparent;
+  background: #1c1c1c;
+  border-radius: 16px;
+  padding: 14px 12px 12px;
+  cursor: pointer;
+  text-align: center;
+  color: #f5f5f5;
+  transition:
+    border-color 160ms ease,
+    transform 160ms ease,
+    background 160ms ease;
+  font: inherit;
+}
+
+.option:hover:not(:disabled) {
+  border-color: #666;
+  transform: translateY(-1px);
+}
+
+.option:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+.option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.selected {
+  border-color: #fff;
+  background: #2a2a2a;
+}
+
+.preview {
+  display: flex;
+  justify-content: center;
+  align-items: flex-end;
+  min-height: 96px;
+  margin-bottom: 10px;
+  pointer-events: none;
+  transform: scale(0.72);
+  transform-origin: center bottom;
+}
+
+.label {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .option {
+    transition: none;
+  }
+}

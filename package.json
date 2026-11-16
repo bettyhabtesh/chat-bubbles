@@ -1,0 +1,66 @@
+{
+  "name": "expressive-chat-bubbles",
+  "version": "1.0.0",
+  "description": "Expressive, character-based chat bubble components for React",
+  "license": "MIT",
+  "author": "",
+  "type": "module",
+  "main": "./dist/expressive-chat-bubbles.js",
+  "module": "./dist/expressive-chat-bubbles.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/expressive-chat-bubbles.js"
+    },
+    "./style.css": "./dist/expressive-chat-bubbles.css"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "dev": "vite --config vite.demo.config.ts",
+    "build": "tsc --noEmit -p tsconfig.build.json && vite build && tsc -p tsconfig.build.json",
+    "build:demo": "vite build --config vite.demo.config.ts",
+    "preview": "vite preview --config vite.demo.config.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "prepublishOnly": "npm run build && npm test"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-dom": ">=18.0.0"
+  },
+  "devDependencies": {
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "jsdom": "^26.0.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.0.11",
+    "vitest": "^3.0.4"
+  },
+  "keywords": [
+    "react",
+    "chat",
+    "bubble",
+    "message",
+    "ui",
+    "typescript",
+    "character"
+  ],
+  "repository": {
+    "type": "git",
+    "url": ""
+  }
+}

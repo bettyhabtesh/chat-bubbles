@@ -1,0 +1,164 @@
+import type { CSSProperties, ReactNode } from "react";
+
+/** Named edge / corner anchors for decorations. */
+export type DecorationAnchor =
+  | "top"
+  | "bottom"
+  | "left"
+  | "right"
+  | "top-left"
+  | "top-right"
+  | "bottom-left"
+  | "bottom-right"
+  | "center";
+
+/** Message alignment presentation (not chat identity). */
+export type BubbleSide = "incoming" | "outgoing";
+
+/**
+ * A single decorative image element placed relative to the bubble surface.
+ * Positioning is data-driven — any number of decorations at any location.
+ */
+export interface BubbleDecoration {
+  /** Image URL or imported asset URL */
+  src: string;
+  /** Accessible alternative text; empty string for purely decorative images */
+  alt?: string;
+  /** Named anchor; ignored when `left`/`top`/`right`/`bottom` are provided */
+  anchor?: DecorationAnchor;
+  /** Offset from the resolved anchor, in pixels (positive moves inward unless using free coords) */
+  x?: number;
+  y?: number;
+  /** Absolute CSS `left` — enables free positioning */
+  left?: string | number;
+  /** Absolute CSS `top` */
+  top?: string | number;
+  /** Absolute CSS `right` */
+  right?: string | number;
+  /** Absolute CSS `bottom` */
+  bottom?: string | number;
+  /** Width in px (or CSS length string). Numeric values are the design/max size. */
+  width?: number | string;
+  /** Height in px (or CSS length string) */
+  height?: number | string;
+  /**
+   * Preferred width as a fraction of the bubble's inline size (`--ecb-cw`).
+   * Combined with `sizeMin` / `sizeMax` (or numeric `width` as max).
+   */
+  size?: number;
+  /** Minimum decoration width in px */
+  sizeMin?: number;
+  /** Maximum decoration width in px */
+  sizeMax?: number;
+  /** Rotation in degrees */
+  rotate?: number;
+  /** Uniform scale factor */
+  scale?: number;
+  /** Opacity 0–1 */
+  opacity?: number;
+  /** Stacking order relative to the content surface (negative = behind) */
+  zIndex?: number;
+  /** Flip horizontally */
+  flipX?: boolean;
+  /** Flip vertically */
+  flipY?: boolean;
+  /** Extra class name for advanced styling */
+  className?: string;
+  /** Pointer-events passthrough (default true / none) */
+  interactive?: boolean;
+}
+
+/** Shape identifiers for built-in and custom renderers. */
+export type BubbleShapeId =
+  | "default"
+  | "chombe"
+  | "bubu"
+  | "sunny"
+  | "pox"
+  | (string & {});
+
+export interface BubbleSurfaceStyle {
+  background?: string;
+  color?: string;
+  border?: string;
+  borderWidth?: string | number;
+  borderColor?: string;
+  borderStyle?: string;
+  borderRadius?: string;
+  padding?: string;
+  boxShadow?: string;
+  fontFamily?: string;
+  fontSize?: string | number;
+  fontWeight?: string | number;
+  lineHeight?: string | number;
+  letterSpacing?: string | number;
+  maxWidth?: string | number;
+  minWidth?: string | number;
+  minHeight?: string | number;
+  /** Optional CSS background-image (in addition to or instead of solid/gradient background) */
+  backgroundImage?: string;
+  backgroundSize?: string;
+  backgroundPosition?: string;
+  backgroundRepeat?: string;
+}
+
+export interface BubbleStyle {
+  id: string;
+  name: string;
+  /** Shape renderer key — maps to a CSS module / shape treatment */
+  shape?: BubbleShapeId;
+  bubble: BubbleSurfaceStyle;
+  decorations: BubbleDecoration[];
+  /** Extra CSS class applied to the root for shape-specific effects */
+  className?: string;
+  /** Prefer animation when motion is allowed */
+  animated?: boolean;
+}
+
+export interface ChatBubbleProps {
+  children?: ReactNode;
+  /** Built-in or registered style id */
+  variant?: string;
+  /** Alignment presentation */
+  side?: BubbleSide;
+  /** Full style override (merged over variant) */
+  styleConfig?: Partial<BubbleStyle>;
+  /** Convenience surface overrides */
+  background?: string;
+  textColor?: string;
+  borderRadius?: string;
+  border?: string;
+  padding?: string;
+  boxShadow?: string;
+  maxWidth?: string | number;
+  minWidth?: string | number;
+  fontFamily?: string;
+  fontSize?: string | number;
+  /** Replace or append decorations */
+  decorations?: BubbleDecoration[];
+  /** When true, replace theme decorations instead of appending */
+  replaceDecorations?: boolean;
+  /** Shape override */
+  shape?: BubbleShapeId;
+  className?: string;
+  style?: CSSProperties;
+  contentClassName?: string;
+  contentStyle?: CSSProperties;
+  /** Disable enter animation */
+  animated?: boolean;
+  role?: string;
+  "aria-label"?: string;
+}
+
+export interface BubbleStylePickerProps {
+  value?: string;
+  onChange?: (styleId: string) => void;
+  /** Style ids to show; defaults to all registered styles */
+  styles?: string[];
+  className?: string;
+  /** Preview message text */
+  previewText?: string;
+  disabled?: boolean;
+  name?: string;
+  "aria-label"?: string;
+}
