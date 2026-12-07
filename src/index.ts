@@ -14,6 +14,11 @@ export {
   bubuStyle,
   sunnyStyle,
   poxStyle,
+  dramaQueenStyle,
+  mimiShyStyle,
+  glamDivaStyle,
+  froStyle,
+  marioStyle,
 } from "./themes";
 
 export type { BuiltInStyleId } from "./themes";

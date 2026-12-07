@@ -62,6 +62,18 @@ export interface BubbleDecoration {
   flipX?: boolean;
   /** Flip vertically */
   flipY?: boolean;
+  /**
+   * Flip this decoration's artwork when its position is mirrored for outgoing
+   * messages. Defaults to true; set false for faces/artwork that must stay
+   * upright while the composition moves to the opposite side.
+   */
+  flipOnOutgoing?: boolean;
+  /**
+   * Mirror this decoration's position (and rotation) for outgoing messages.
+   * Defaults to true; set false for paired artwork that must stay on its
+   * intended side, such as a left hand and a right hand.
+   */
+  mirrorOnOutgoing?: boolean;
   /** Extra class name for advanced styling */
   className?: string;
   /** Pointer-events passthrough (default true / none) */
@@ -75,6 +87,11 @@ export type BubbleShapeId =
   | "bubu"
   | "sunny"
   | "pox"
+  | "drama-queen"
+  | "mimi-shy"
+  | "glam-diva"
+  | "fro"
+  | "mario"
   | (string & {});
 
 export interface BubbleSurfaceStyle {

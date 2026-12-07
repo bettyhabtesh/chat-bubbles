@@ -7,7 +7,9 @@
 .hero {
   display: grid;
   gap: 18px;
-  margin-bottom: 48px;
+  margin-bottom: 56px;
+  justify-items: center;
+  text-align: center;
 }
 
 .brand {
@@ -25,24 +27,170 @@
 
 .tagline {
   margin: 0;
-  max-width: 38rem;
+  max-width: 40rem;
   font-size: 1.1rem;
-  line-height: 1.5;
-  color: rgba(26, 22, 18, 0.78);
+  line-height: 1.6;
+  color: rgba(26, 22, 18, 0.74);
 }
 
 .heroBubbles {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: clamp(12px, 1.4vw, 18px);
+  width: 100%;
+  margin-top: 14px;
+  padding: clamp(42px, 5vw, 58px) clamp(18px, 2.4vw, 28px) clamp(36px, 4vw, 50px);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 15%, rgba(255, 206, 0, 0.14), transparent 70%),
+    radial-gradient(ellipse 55% 50% at 82% 78%, rgba(250, 144, 170, 0.16), transparent 70%),
+    radial-gradient(ellipse 45% 45% at 55% 5%, rgba(143, 178, 111, 0.12), transparent 70%),
+    linear-gradient(180deg, #23201c 0%, #171412 100%);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    0 30px 70px -22px rgba(26, 22, 18, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07);
+}
+
+/* Faint dot grid that fades out toward the edges of the stage. */
+.heroBubbles::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 20px 20px;
+  -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 45%, #000 20%, transparent 78%);
+  mask-image: radial-gradient(ellipse 72% 72% at 50% 45%, #000 20%, transparent 78%);
+  pointer-events: none;
+}
+
+.heroRow {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-wrap: wrap;
-  gap: 28px 36px;
+  justify-content: center;
   align-items: flex-end;
-  margin-top: 10px;
-  padding: 28px 24px;
-  border-radius: 28px;
-  background:
-    linear-gradient(180deg, rgba(26, 22, 18, 0.88), rgba(26, 22, 18, 0.94)),
-    #1a1612;
-  box-shadow: 0 24px 60px rgba(26, 22, 18, 0.18);
+  gap: 28px 36px;
+}
+
+/* Back row: the characters wearing tall headpieces. */
+.heroRowBack {
+  gap: 28px 20px;
+}
+
+/* Front row: shorter silhouettes sharing the same baseline. */
+.heroRowFront {
+  gap: 24px 28px;
+  margin-top: -38px;
+}
+
+/* Give Mimi's kitten room so it doesn't sit on Pox. */
+.heroRowFront > :last-child {
+  margin-left: clamp(24px, 5vw, 64px);
+}
+
+.heroRow > .heroBubble {
+  flex: 0 0 auto;
+  align-self: flex-end;
+  filter: drop-shadow(0 14px 20px rgba(0, 0, 0, 0.28));
+  transition:
+    transform 180ms ease,
+    filter 180ms ease;
+}
+
+.heroBubble:hover {
+  transform: translateY(-5px) scale(1.02) !important;
+  filter: drop-shadow(0 20px 26px rgba(0, 0, 0, 0.34));
+  z-index: 2;
+}
+
+.heroRowBack .heroBubble:nth-child(2) {
+  transform: translateY(10px);
+}
+
+.heroRowBack .heroBubble:nth-child(3) {
+  transform: translateY(-6px);
+}
+
+.heroRowFront .heroBubble:nth-child(1) {
+  transform: translateY(2px);
+}
+
+.heroRowFront .heroBubble:nth-child(3) {
+  transform: translateY(-5px);
+}
+
+.heroRowFront .heroBubble:nth-child(5) {
+  transform: translateY(6px);
+}
+
+/* Hero-only size boost for the four smaller characters (whole bubble, not font). */
+.heroBig {
+  transform: scale(1.45);
+  transform-origin: center bottom;
+  margin-inline: 14px;
+}
+
+.heroRowFront .heroBig:nth-child(1) {
+  transform: translateY(2px) scale(1.45);
+}
+
+.heroRowFront .heroBig:nth-child(3) {
+  transform: translateY(-5px) scale(1.45);
+}
+
+.heroRowFront .heroBubble.heroBig:hover {
+  transform: translateY(-5px) scale(1.48) !important;
+}
+
+/* When the rows wrap, give the tall headpieces room between lines. */
+@media (max-width: 1000px) and (min-width: 641px) {
+  .heroRowBack {
+    row-gap: 48px;
+  }
+
+  .heroRowFront {
+    row-gap: 36px;
+    margin-top: -16px;
+  }
+
+  .heroRowFront > :last-child {
+    margin-left: 0;
+  }
+}
+
+/* On narrow screens let the cast scroll sideways instead of stacking. */
+@media (max-width: 640px) {
+  .heroBubbles {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: flex-end;
+    gap: 88px;
+    overflow-x: auto;
+    padding: 64px 24px 48px;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+  }
+
+  .heroBubbles::-webkit-scrollbar {
+    display: none;
+  }
+
+  .heroRow {
+    display: contents;
+  }
+
+  .heroRowFront > :last-child {
+    margin-left: 0;
+  }
+
+  .heroBubble {
+    scroll-snap-align: center;
+  }
 }
 
 .section {
@@ -62,7 +210,7 @@
 
 .gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
   gap: 16px;
 }
 

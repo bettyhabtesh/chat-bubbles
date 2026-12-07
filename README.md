@@ -12,6 +12,11 @@ This is a **presentation library** — not a full chat app. Drop `ChatBubble` in
 | `bubu` | Labubu-inspired | Dark olive bubble with a quirky character peeking from the corner |
 | `sunny` | Chick | Bright yellow pill body with a fuzzy chick head on top |
 | `pox` | Fox | Warm orange face-frame with ears, paws, and a nose |
+| `drama-queen` | Drama Queen | Theatrical coral-to-burgundy bubble with streaming tear details |
+| `mimi-shy` | Mimi Shy | Soft lavender bubble with a stitched ring and a shy kitten companion |
+| `glam-diva` | Glam Diva | Regal plum bubble with gold trim and a crowned diva |
+| `fro` | Fro | Warm cream bubble with a frog head peeking over the top edge |
+| `mario` | Mario | Sky-blue bubble held by a separate head and two hands |
 
 Each style has its **own shape treatment**, palette, and decoration layout — not the same rectangle with swapped stickers.
 
@@ -29,6 +34,11 @@ import "expressive-chat-bubbles/style.css";
 <ChatBubble variant="bubu">This is so cute!</ChatBubble>
 <ChatBubble variant="sunny">Good morning!</ChatBubble>
 <ChatBubble variant="pox">Hey you!</ChatBubble>
+<ChatBubble variant="drama-queen">I'm so done!</ChatBubble>
+<ChatBubble variant="mimi-shy">Aww, thank you!</ChatBubble>
+<ChatBubble variant="glam-diva">Obviously, darling!</ChatBubble>
+<ChatBubble variant="fro">Ribbit hello!</ChatBubble>
+<ChatBubble variant="mario">Let's-a go!</ChatBubble>
 ```
 
 Peer dependencies: `react` and `react-dom` ≥ 18.
@@ -78,6 +88,8 @@ Decorations are a data-driven array — any length, any position:
 | `rotate` / `scale` / `opacity` | Transforms |
 | `zIndex` | `< 1` renders behind the content surface |
 | `flipX` / `flipY` | Mirroring |
+| `flipOnOutgoing` | Set `false` to move artwork to the opposite side for outgoing messages without flipping the face |
+| `mirrorOnOutgoing` | Set `false` to keep paired artwork (such as left and right hands) on its intended side |
 
 ### Surface props
 
@@ -126,7 +138,9 @@ Message children
   + unlimited decorative elements
 ```
 
-Built-in shapes (`chombe`, `bubu`, `sunny`, `pox`) map to dedicated CSS modules. Custom styles can use `shape: "default"` or reuse a built-in shape key.
+Built-in shapes (`chombe`, `bubu`, `sunny`, `pox`, `drama-queen`, `mimi-shy`,
+`glam-diva`, `fro`, `mario`) map to dedicated CSS modules. Custom styles can use
+`shape: "default"` or reuse a built-in shape key.
 
 ## Demo
 

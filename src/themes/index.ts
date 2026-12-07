@@ -12,3 +12,8 @@ export { chombeStyle } from "./chombe";
 export { bubuStyle } from "./bubu";
 export { sunnyStyle } from "./sunny";
 export { poxStyle } from "./pox";
+export { dramaQueenStyle } from "./drama-queen";
+export { mimiShyStyle } from "./mimi-shy";
+export { glamDivaStyle } from "./glam-diva";
+export { froStyle } from "./fro";
+export { marioStyle } from "./mario";

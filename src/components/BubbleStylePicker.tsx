@@ -43,9 +43,11 @@ export function BubbleStylePicker({
             onClick={() => onChange?.(style.id)}
           >
             <div className={styles.preview}>
-              <ChatBubble variant={style.id} animated={false}>
-                {previewText}
-              </ChatBubble>
+              <div className={styles.previewBubble}>
+                <ChatBubble variant={style.id} animated={false} maxWidth={220}>
+                  {previewText}
+                </ChatBubble>
+              </div>
             </div>
             <span className={styles.label}>{style.name}</span>
           </button>

@@ -39,6 +39,44 @@ describe("ChatBubble built-in variants", () => {
     expect(screen.getByText(/much longer message/)).toBeInTheDocument();
   });
 
+  it.each(BUILT_IN_STYLE_IDS)("wraps long messages for %s", (id) => {
+    render(
+      <ChatBubble variant={id}>
+        A much longer message that should still render as real React text content inside the
+        bubble surface without covering the character.
+      </ChatBubble>,
+    );
+    expect(screen.getByText(/without covering the character/)).toBeInTheDocument();
+  });
+
+  it.each(["drama-queen", "mimi-shy", "glam-diva"])(
+    "applies a distinctive gradient surface for %s",
+    (id) => {
+      const style = getBubbleStyle(id)!;
+      expect(style.bubble.backgroundImage).toContain("gradient");
+      expect(style.bubble.color).toBeTruthy();
+      expect(style.bubble.borderWidth).toBe("3px");
+      expect(style.bubble.boxShadow).toContain("0 0 0 3px");
+
+      const { container } = render(<ChatBubble variant={id}>Styled</ChatBubble>);
+      const root = container.firstElementChild as HTMLElement;
+      expect(root.style.getPropertyValue("--ecb-bg-image")).toContain("gradient");
+      expect(root.style.getPropertyValue("--ecb-border-width")).toBe("3px");
+    },
+  );
+
+  it.each(["fro", "mario"])("applies a soft bordered surface for %s", (id) => {
+    const style = getBubbleStyle(id)!;
+    expect(style.bubble.backgroundImage).toContain("gradient");
+    expect(style.bubble.color).toBeTruthy();
+    expect(style.bubble.borderWidth).toBe("2px");
+
+    const { container } = render(<ChatBubble variant={id}>Styled</ChatBubble>);
+    const root = container.firstElementChild as HTMLElement;
+    expect(root.style.getPropertyValue("--ecb-bg-image")).toContain("gradient");
+    expect(root.style.getPropertyValue("--ecb-border-width")).toBe("2px");
+  });
+
   it("renders custom React children", () => {
     render(
       <ChatBubble variant="sunny">
@@ -63,6 +101,53 @@ describe("side presentation", () => {
       </ChatBubble>,
     );
     expect(container.querySelector("[data-ecb-side='outgoing']")).toBeTruthy();
+  });
+
+  it.each(["drama-queen", "mimi-shy", "glam-diva", "fro", "mario"])(
+    "mirrors %s composition without flipping the character",
+    (id) => {
+      const { container, rerender } = render(
+        <ChatBubble variant={id} side="incoming">
+          In
+        </ChatBubble>,
+      );
+      const incomingImage = container.querySelector("img");
+      expect(incomingImage?.getAttribute("style") ?? "").not.toContain("scaleX(-1)");
+
+      rerender(
+        <ChatBubble variant={id} side="outgoing">
+          Out
+        </ChatBubble>,
+      );
+      const outgoingImage = container.querySelector("img");
+      expect(outgoingImage?.getAttribute("style") ?? "").not.toContain("scaleX(-1)");
+    },
+  );
+
+  it("still flips existing artwork for outgoing messages by default", () => {
+    const { container } = render(
+      <ChatBubble variant="bubu" side="outgoing">
+        Out
+      </ChatBubble>,
+    );
+    const image = container.querySelector("img");
+    expect(image?.getAttribute("style") ?? "").toContain("scaleX(-1)");
+  });
+
+  it("keeps Mario's hands on their intended sides when outgoing", () => {
+    const { container } = render(
+      <ChatBubble variant="mario" side="outgoing">
+        Out
+      </ChatBubble>,
+    );
+    const left = container.querySelector<HTMLElement>(".ecb-mario-hand-left");
+    const right = container.querySelector<HTMLElement>(".ecb-mario-hand-right");
+    expect(left?.style.left).not.toBe("");
+    expect(left?.style.right).toBe("");
+    expect(right?.style.right).not.toBe("");
+    expect(right?.style.left).toBe("");
+    expect(left?.style.transform).toContain("rotate(-4deg)");
+    expect(right?.style.transform).toContain("rotate(4deg)");
   });
 });
 
@@ -129,6 +214,33 @@ describe("BubbleStylePicker", () => {
     expect(screen.getByRole("radio", { name: "Chombe" })).toBeChecked();
     screen.getByRole("radio", { name: "Pox" }).click();
     expect(onChange).toHaveBeenCalledWith("pox");
+  });
+
+  it("shows all nine characters and selects the new styles", () => {
+    const onChange = vi.fn();
+    render(<BubbleStylePicker value="mimi-shy" onChange={onChange} />);
+    for (const name of [
+      "Chombe",
+      "Bubu",
+      "Sunny",
+      "Pox",
+      "Drama Queen",
+      "Mimi Shy",
+      "Glam Diva",
+      "Fro",
+      "Mario",
+    ]) {
+      expect(screen.getByRole("radio", { name })).toBeInTheDocument();
+    }
+    expect(screen.getByRole("radio", { name: "Mimi Shy" })).toBeChecked();
+    screen.getByRole("radio", { name: "Drama Queen" }).click();
+    expect(onChange).toHaveBeenCalledWith("drama-queen");
+    screen.getByRole("radio", { name: "Glam Diva" }).click();
+    expect(onChange).toHaveBeenCalledWith("glam-diva");
+    screen.getByRole("radio", { name: "Fro" }).click();
+    expect(onChange).toHaveBeenCalledWith("fro");
+    screen.getByRole("radio", { name: "Mario" }).click();
+    expect(onChange).toHaveBeenCalledWith("mario");
   });
 });
 

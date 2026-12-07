@@ -3,11 +3,26 @@ import { chombeStyle } from "./chombe";
 import { bubuStyle } from "./bubu";
 import { sunnyStyle } from "./sunny";
 import { poxStyle } from "./pox";
+import { dramaQueenStyle } from "./drama-queen";
+import { mimiShyStyle } from "./mimi-shy";
+import { glamDivaStyle } from "./glam-diva";
+import { froStyle } from "./fro";
+import { marioStyle } from "./mario";
 
 const registry = new Map<string, BubbleStyle>();
 
 function seedBuiltIns(): void {
-  for (const style of [chombeStyle, bubuStyle, sunnyStyle, poxStyle]) {
+  for (const style of [
+    chombeStyle,
+    bubuStyle,
+    sunnyStyle,
+    poxStyle,
+    dramaQueenStyle,
+    mimiShyStyle,
+    glamDivaStyle,
+    froStyle,
+    marioStyle,
+  ]) {
     registry.set(style.id, style);
   }
 }
@@ -15,7 +30,17 @@ function seedBuiltIns(): void {
 seedBuiltIns();
 
 /** Built-in style ids shipped with the library. */
-export const BUILT_IN_STYLE_IDS = ["chombe", "bubu", "sunny", "pox"] as const;
+export const BUILT_IN_STYLE_IDS = [
+  "chombe",
+  "bubu",
+  "sunny",
+  "pox",
+  "drama-queen",
+  "mimi-shy",
+  "glam-diva",
+  "fro",
+  "mario",
+] as const;
 export type BuiltInStyleId = (typeof BUILT_IN_STYLE_IDS)[number];
 
 export function registerBubbleStyle(style: BubbleStyle): void {

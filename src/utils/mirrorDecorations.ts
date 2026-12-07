@@ -17,28 +17,33 @@ const ANCHOR_MIRROR: Record<DecorationAnchor, DecorationAnchor> = {
  */
 export function mirrorDecorations(decorations: BubbleDecoration[]): BubbleDecoration[] {
   return decorations.map((d) => {
-    const mirrored: BubbleDecoration = {
-      ...d,
-      flipX: !d.flipX,
-    };
+    const mirrored: BubbleDecoration = { ...d };
 
-    if (d.anchor) {
-      mirrored.anchor = ANCHOR_MIRROR[d.anchor];
-      if (typeof d.x === "number") {
-        mirrored.x = -d.x;
+    // Faces and hands can move to the opposite corner without being flipped.
+    if (d.flipOnOutgoing !== false) {
+      mirrored.flipX = !d.flipX;
+    }
+
+    // Paired decorations (for example Mario's hands) keep their own side.
+    if (d.mirrorOnOutgoing !== false) {
+      if (d.anchor) {
+        mirrored.anchor = ANCHOR_MIRROR[d.anchor];
+        if (typeof d.x === "number") {
+          mirrored.x = -d.x;
+        }
       }
-    }
 
-    if (d.left != null) {
-      mirrored.right = d.left;
-      delete mirrored.left;
-    } else if (d.right != null) {
-      mirrored.left = d.right;
-      delete mirrored.right;
-    }
+      if (d.left != null) {
+        mirrored.right = d.left;
+        delete mirrored.left;
+      } else if (d.right != null) {
+        mirrored.left = d.right;
+        delete mirrored.right;
+      }
 
-    if (typeof d.rotate === "number") {
-      mirrored.rotate = -d.rotate;
+      if (typeof d.rotate === "number") {
+        mirrored.rotate = -d.rotate;
+      }
     }
 
     return mirrored;

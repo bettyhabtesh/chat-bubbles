@@ -10,11 +10,40 @@ import styles from "./App.module.css";
 import chickFace from "../src/assets/chick-face.png";
 import foxNose from "../src/assets/fox-nose.png";
 
+const BUILT_IN_IDS = [
+  "chombe",
+  "bubu",
+  "sunny",
+  "pox",
+  "drama-queen",
+  "mimi-shy",
+  "glam-diva",
+  "fro",
+  "mario",
+] as const;
+
+const CHARACTER_NAMES: Record<(typeof BUILT_IN_IDS)[number], string> = {
+  chombe: "Chombe",
+  bubu: "Bubu",
+  sunny: "Sunny",
+  pox: "Pox",
+  "drama-queen": "Drama Queen",
+  "mimi-shy": "Mimi Shy",
+  "glam-diva": "Glam Diva",
+  fro: "Fro",
+  mario: "Mario",
+};
+
 const SAMPLE_MESSAGES: Record<string, string> = {
   chombe: "oink hello!",
   bubu: "Hello there!",
   sunny: "good morning!",
   pox: "hey you...",
+  "drama-queen": "I'm so done!",
+  "mimi-shy": "Aww, thank you!",
+  "glam-diva": "Obviously, darling!",
+  fro: "Ribbit hello!",
+  mario: "Let's-a go!",
 };
 
 export function App() {
@@ -107,26 +136,54 @@ export function App() {
       <header className={styles.hero}>
         <h1 className={styles.brand}>expressive-chat-bubbles</h1>
         <p className={styles.tagline}>
-          Character-driven message bubbles for React — Chombe, Bubu, Sunny, and Pox —
-          each with its own silhouette, palette, and decorations.
+          Character-driven message bubbles for React — Chombe, Bubu, Sunny, Pox, Drama
+          Queen, Mimi Shy, Glam Diva, Fro, and Mario — each with its own silhouette,
+          palette, and decorations.
         </p>
         <div className={styles.heroBubbles}>
-          <ChatBubble variant="chombe">hello</ChatBubble>
-          <ChatBubble variant="bubu">Hello there!</ChatBubble>
-          <ChatBubble variant="sunny">hello</ChatBubble>
-          <ChatBubble variant="pox">hey...</ChatBubble>
+          <div className={`${styles.heroRow} ${styles.heroRowBack}`}>
+            <ChatBubble className={styles.heroBubble} variant="drama-queen">
+              I&apos;m so done!
+            </ChatBubble>
+            <ChatBubble className={styles.heroBubble} variant="glam-diva">
+              Obviously, darling!
+            </ChatBubble>
+            <ChatBubble className={styles.heroBubble} variant="fro">
+              Ribbit hello!
+            </ChatBubble>
+            <ChatBubble className={styles.heroBubble} variant="mario">
+              Let&apos;s-a go!
+            </ChatBubble>
+          </div>
+          <div className={`${styles.heroRow} ${styles.heroRowFront}`}>
+            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
+              <ChatBubble variant="chombe">hello</ChatBubble>
+            </div>
+            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
+              <ChatBubble variant="bubu">Hello there!</ChatBubble>
+            </div>
+            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
+              <ChatBubble variant="sunny">hello</ChatBubble>
+            </div>
+            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
+              <ChatBubble variant="pox">hey...</ChatBubble>
+            </div>
+            <ChatBubble className={styles.heroBubble} variant="mimi-shy">
+              Aww, thank you!
+            </ChatBubble>
+          </div>
         </div>
       </header>
 
       <section className={styles.section}>
         <h2 className={styles.sectionTitle}>Style gallery</h2>
         <p className={styles.sectionLead}>
-          Four built-in compositions. Same API — different shapes and artwork.
+          Nine built-in compositions. Same API — different shapes and artwork.
         </p>
         <div className={styles.gallery}>
-          {(["chombe", "bubu", "sunny", "pox"] as const).map((id) => (
+          {BUILT_IN_IDS.map((id) => (
             <article key={id} className={styles.card}>
-              <h3 className={styles.cardName}>{id[0]!.toUpperCase() + id.slice(1)}</h3>
+              <h3 className={styles.cardName}>{CHARACTER_NAMES[id]}</h3>
               <div className={styles.previewStage}>
                 <ChatBubble variant={id}>{SAMPLE_MESSAGES[id]}</ChatBubble>
               </div>
@@ -153,6 +210,33 @@ export function App() {
           <ChatBubble variant="chombe" side="outgoing">
             Bring snacks. Lots of snacks.
           </ChatBubble>
+          <ChatBubble variant="drama-queen" side="incoming">
+            I can&apos;t even believe this!
+          </ChatBubble>
+          <ChatBubble variant="drama-queen" side="outgoing">
+            You&apos;ll hear about this later!
+          </ChatBubble>
+          <ChatBubble variant="mimi-shy" side="outgoing">
+            Aww, you&apos;re the best.
+          </ChatBubble>
+          <ChatBubble variant="glam-diva" side="incoming">
+            Obviously, darling.
+          </ChatBubble>
+          <ChatBubble variant="glam-diva" side="outgoing">
+            The crown stays on.
+          </ChatBubble>
+          <ChatBubble variant="fro" side="incoming">
+            Ribbit, nice to meet you!
+          </ChatBubble>
+          <ChatBubble variant="fro" side="outgoing">
+            See you by the pond!
+          </ChatBubble>
+          <ChatBubble variant="mario" side="incoming">
+            It&apos;s-a me, Mario!
+          </ChatBubble>
+          <ChatBubble variant="mario" side="outgoing">
+            Let&apos;s-a go on an adventure!
+          </ChatBubble>
         </div>
       </section>
 
@@ -162,9 +246,9 @@ export function App() {
           Message text drives the bubble width and height. Decorations stay anchored as
           content grows — short, medium, and wrapping long messages for every theme.
         </p>
-        {(["chombe", "bubu", "sunny", "pox"] as const).map((id) => (
+        {BUILT_IN_IDS.map((id) => (
           <div key={id} style={{ marginBottom: 28 }}>
-            <h3 className={styles.cardName}>{id[0]!.toUpperCase() + id.slice(1)}</h3>
+            <h3 className={styles.cardName}>{CHARACTER_NAMES[id]}</h3>
             <div className={styles.conversation}>
               <ChatBubble variant={id}>Hi!</ChatBubble>
               <ChatBubble variant={id}>Okay</ChatBubble>
@@ -317,7 +401,12 @@ import "expressive-chat-bubbles/style.css";
 <ChatBubble variant="chombe">Hello!</ChatBubble>
 <ChatBubble variant="bubu">This is so cute!</ChatBubble>
 <ChatBubble variant="sunny">Good morning!</ChatBubble>
-<ChatBubble variant="pox">Hey you!</ChatBubble>`}</pre>
+<ChatBubble variant="pox">Hey you!</ChatBubble>
+<ChatBubble variant="drama-queen">I'm so done!</ChatBubble>
+<ChatBubble variant="mimi-shy">Aww, thank you!</ChatBubble>
+<ChatBubble variant="glam-diva">Obviously, darling!</ChatBubble>
+<ChatBubble variant="fro">Ribbit hello!</ChatBubble>
+<ChatBubble variant="mario">Let's-a go!</ChatBubble>`}</pre>
       </section>
 
       <footer className={styles.footer}>

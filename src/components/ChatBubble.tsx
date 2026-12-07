@@ -13,12 +13,22 @@ import chombeShape from "../styles/shapes/chombe.module.css";
 import bubuShape from "../styles/shapes/bubu.module.css";
 import sunnyShape from "../styles/shapes/sunny.module.css";
 import poxShape from "../styles/shapes/pox.module.css";
+import dramaQueenShape from "../styles/shapes/drama-queen.module.css";
+import mimiShyShape from "../styles/shapes/mimi-shy.module.css";
+import glamDivaShape from "../styles/shapes/glam-diva.module.css";
+import froShape from "../styles/shapes/fro.module.css";
+import marioShape from "../styles/shapes/mario.module.css";
 
 const SHAPE_STYLES: Record<string, { frame?: string; surface?: string; content?: string }> = {
   chombe: chombeShape,
   bubu: bubuShape,
   sunny: sunnyShape,
   pox: poxShape,
+  "drama-queen": dramaQueenShape,
+  "mimi-shy": mimiShyShape,
+  "glam-diva": glamDivaShape,
+  fro: froShape,
+  mario: marioShape,
 };
 
 const DEFAULT_STYLE: BubbleStyle = {
@@ -184,6 +194,7 @@ export function ChatBubble({
       data-ecb-variant={resolved.merged.id}
       data-ecb-shape={resolved.merged.shape ?? "default"}
       data-ecb-side={side}
+      data-ecb-animated={resolved.shouldAnimate ? "true" : "false"}
       role={role}
       aria-label={ariaLabel}
     >

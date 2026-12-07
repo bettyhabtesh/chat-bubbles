@@ -36,8 +36,8 @@ export const bubuStyle: BubbleStyle = {
     {
       src: bubuLeg,
       alt: "",
-      left: 22,
-      top: -6,
+      left: 35,
+      top: -4,
       width: 16,
       size: 0.1,
       sizeMin: 8,
