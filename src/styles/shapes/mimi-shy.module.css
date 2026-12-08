@@ -1,20 +1,27 @@
 /**
  * Mimi Shy — a soft lilac cloud with a stitched inner ring, paw print,
- * sparkles and a curved tail. Mimi hugs the upper-right rim.
+ * sparkles and a curved tail. Mimi hugs the upper-left rim.
  */
 .frame {
-  --ecb-frame-pad-top: clamp(54px, calc(var(--ecb-cw, 160px) * 0.4), 84px);
-  --ecb-frame-pad-right: clamp(30px, calc(var(--ecb-cw, 160px) * 0.17), 38px);
-  --ecb-frame-pad-bottom: clamp(12px, calc(var(--ecb-cw, 160px) * 0.07), 18px);
-  --ecb-frame-pad-left: clamp(8px, calc(var(--ecb-cw, 160px) * 0.05), 14px);
+  --ecb-frame-pad-top: clamp(14px, calc(var(--ecb-cw, 160px) * 0.08), 22px);
+  --ecb-frame-pad-right: clamp(18px, calc(var(--ecb-cw, 160px) * 0.1), 28px);
+  /* Reserve room for the character sitting at the bottom-left. */
+  --ecb-frame-pad-bottom: clamp(28px, calc(var(--ecb-cw, 160px) * 0.18), 40px);
+  --ecb-frame-pad-left: clamp(24px, calc(var(--ecb-cw, 160px) * 0.14), 36px);
   --ecb-ms-tail-border: #8a5cb8;
 }
 
 .surface {
-  --ecb-inset-top: clamp(38px, calc(var(--ecb-cw, 160px) * 0.27), 54px);
+  --ecb-inset-top: 10px;
   --ecb-inset-right: 10px;
-  --ecb-inset-bottom: 6px;
-  --ecb-inset-left: 10px;
+  --ecb-inset-bottom: 10px;
+  /*
+   * Keep text clear of the mascot. The character is absolutely positioned and
+   * can intrude into the surface on narrow widths, so reserve a responsive
+   * text gutter that scales with the bubble.
+   */
+  --ecb-inset-left: clamp(72px, calc(var(--ecb-cw, 160px) * 0.42), 98px);
+  min-height: 112px;
 
   border-radius: 68px 82px 50px 62px / 58px 50px 70px 56px;
   background-image:
@@ -39,12 +46,12 @@
   z-index: 1;
 }
 
-/* A trail of tiny pastel sparkles above the message, opposite the kitten. */
+/* A trail of tiny pastel sparkles above the message, on the text side. */
 .surface::after {
   content: "";
   position: absolute;
-  top: clamp(32px, calc(var(--ecb-cw, 160px) * 0.18), 40px);
-  left: clamp(22px, calc(var(--ecb-cw, 160px) * 0.13), 28px);
+  top: 12px;
+  left: calc(var(--ecb-inset-left) + 2px);
   width: 44px;
   height: 12px;
   background:
@@ -56,12 +63,12 @@
   z-index: 1;
 }
 
-/* A tiny paw print pressed onto the upper rim. */
+/* A tiny paw print near the character on the lower rim. */
 .frame::before {
   content: "";
   position: absolute;
-  top: calc(var(--ecb-frame-pad-top) + 8px);
-  left: calc(var(--ecb-frame-pad-left) + 16px);
+  bottom: calc(var(--ecb-frame-pad-bottom) + 8px);
+  left: calc(var(--ecb-frame-pad-left) + 18px);
   width: 20px;
   height: 18px;
   background:
@@ -91,30 +98,23 @@
   z-index: 0;
 }
 
+/*
+ * Mimi stays on the left for both sides. Keep the same left gutter and only
+ * nudge the tail so it still reads naturally on the outgoing bubble.
+ */
 :global([data-ecb-side="outgoing"]) .frame {
-  --ecb-frame-pad-right: clamp(8px, calc(var(--ecb-cw, 160px) * 0.05), 14px);
-  --ecb-frame-pad-left: clamp(30px, calc(var(--ecb-cw, 160px) * 0.17), 38px);
+  --ecb-frame-pad-right: clamp(18px, calc(var(--ecb-cw, 160px) * 0.1), 28px);
+  --ecb-frame-pad-left: clamp(24px, calc(var(--ecb-cw, 160px) * 0.14), 36px);
 }
 
 :global([data-ecb-side="outgoing"]) .surface {
+  --ecb-inset-left: clamp(72px, calc(var(--ecb-cw, 160px) * 0.42), 98px);
+  --ecb-inset-right: 10px;
   border-radius: 82px 68px 62px 50px / 50px 58px 56px 70px;
 }
 
-:global([data-ecb-side="outgoing"]) .surface::after {
-  left: auto;
-  right: clamp(22px, calc(var(--ecb-cw, 160px) * 0.13), 28px);
-  transform: scaleX(-1);
-}
-
-:global([data-ecb-side="outgoing"]) .frame::before {
-  left: auto;
-  right: calc(var(--ecb-frame-pad-right) + 16px);
-}
-
 :global([data-ecb-side="outgoing"]) .frame::after {
-  right: auto;
-  left: calc(var(--ecb-frame-pad-left) + 24px);
-  transform: rotate(18deg);
+  right: calc(var(--ecb-frame-pad-right) + 18px);
 }
 
 :global([data-ecb-animated="true"]) :global(.ecb-ms-character) {
