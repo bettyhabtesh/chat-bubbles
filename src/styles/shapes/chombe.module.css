@@ -39,13 +39,3 @@
 .surface::after {
   right: 30%;
 }
-
-:global([data-ecb-side="outgoing"]) .frame {
-  --ecb-frame-pad-left: clamp(14px, calc(var(--ecb-cw, 160px) * 0.16), 28px);
-  --ecb-frame-pad-right: clamp(18px, calc(var(--ecb-cw, 160px) * 0.22), 36px);
-}
-
-:global([data-ecb-side="outgoing"]) .surface {
-  --ecb-inset-left: clamp(6px, calc(var(--ecb-cw, 160px) * 0.07), 12px);
-  --ecb-inset-right: clamp(16px, calc(var(--ecb-cw, 160px) * 0.2), 34px);
-}

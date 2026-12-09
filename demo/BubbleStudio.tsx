@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as RP } from "react";
+import { useEffect, useMemo, useRef, useState, type PointerEvent as RP, type ReactNode } from "react";
 import { ChatBubble, getBubbleStyle, BUILT_IN_STYLE_IDS } from "expressive-chat-bubbles";
-import type { StudioAsset, StudioDecoration, StudioDesign, StudioPreviewMode, SavedDesignRecord } from "./studioTypes";
+import type { StudioAsset, StudioDecoration, StudioDesign, SavedDesignRecord } from "./studioTypes";
 import { clamp, cloneDesign, defaultDesign, downloadBlob, fileToDataUrl, loadImageSize, makeReactExample, toDecoration, uid } from "./studioUtils";
 import { deleteAsset, getAllAssets, loadSavedDesigns, persistSavedDesigns, saveAsset, toSavedRecord, upsertSavedDesign } from "./studioStorage";
 import styles from "./BubbleStudio.module.css";
@@ -26,27 +26,48 @@ function num(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
 }
 
-function icon(name: string): string {
-  // tiny inline text icons to avoid dependency issues; visually simple.
-  const map: Record<string, string> = {
-    upload: "↑", image: "🖼", layers: "≡", palette: "◐", type: "T", chat: "💬",
-    canvas: "▣", zoomIn: "+", zoomOut: "−", reset: "⟲", trash: "🗑", copy: "⎘",
-    save: "💾", plus: "＋", undo: "↶", redo: "↷", eye: "👁", down: "▾", up: "▴",
-  };
-  return map[name] ?? "•";
+const ICON_PATHS: Record<string, ReactNode> = {
+  upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />,
+  image: <><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="9" cy="10" r="1.8" /><path d="M21 16l-5-5-9 9" /></>,
+  layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
+  palette: <><circle cx="12" cy="12" r="9" /><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor" stroke="none" /></>,
+  type: <path d="M5 6V4h14v2M12 4v16M9 20h6" />,
+  chat: <path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" />,
+  canvas: <><rect x="3" y="3" width="18" height="18" rx="3" /><path d="M3 9h18M9 21V9" /></>,
+  zoomIn: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6M11 8v6" /></>,
+  zoomOut: <><circle cx="11" cy="11" r="7" /><path d="M20 20l-4-4M8 11h6" /></>,
+  reset: <path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4h4" />,
+  trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" />,
+  copy: <><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" /></>,
+  save: <path d="M5 4h11l3 3v12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM8 4v5h7V4M8 20v-6h8v6" />,
+  plus: <path d="M12 5v14M5 12h14" />,
+  undo: <path d="M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3" />,
+  redo: <path d="M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3" />,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  sparkle: <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />,
+  download: <path d="M12 4v12M7 11l5 5 5-5M4 20h16" />,
+  chevron: <path d="M6 9l6 6 6-6" />,
+  up: <path d="M12 19V5M6 11l6-6 6 6" />,
+  down: <path d="M12 5v14M6 13l6 6 6-6" />,
+  back: <path d="M15 6l-6 6 6 6" />,
+  check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+};
+
+function icon(name: string): ReactNode {
+  return (
+    <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {ICON_PATHS[name] ?? <circle cx="12" cy="12" r="3" />}
+    </svg>
+  );
 }
 
-export function BubbleStudio() {
+export function BubbleStudio({ onExit }: { onExit?: () => void }) {
   const [design, setDesign] = useState<StudioDesign>(() => defaultDesign());
   const [assets, setAssets] = useState<StudioAsset[]>(BUILTIN_ASSETS);
   const [saved, setSaved] = useState<SavedDesignRecord[]>(() => loadSavedDesigns());
   const [zoom, setZoom] = useState(1);
   const [copied, setCopied] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
-    assets: true, characters: false, decorations: true, layers: true, background: true,
-    appearance: true, typography: false, chat: true, export: true,
-  });
   const [history, setHistory] = useState<StudioDesign[]>([]);
   const [future, setFuture] = useState<StudioDesign[]>([]);
   const [drag, setDrag] = useState<DragState | null>(null);
@@ -445,26 +466,105 @@ export function BubbleStudio() {
     ? "Bubble"
     : (selectedDecoration?.name ?? "Decoration");
 
+  const [leftTab, setLeftTab] = useState<"build" | "layers" | "saved">("build");
+  const [rightTab, setRightTab] = useState<"design" | "code">("design");
+  const [mobilePanel, setMobilePanel] = useState<"left" | "right">("left");
+
+  // Editor shortcuts: undo / redo, save, delete and nudge the selection.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "z") { e.preventDefault(); if (e.shiftKey) redo(); else undo(); return; }
+      if (mod && e.key.toLowerCase() === "y") { e.preventDefault(); redo(); return; }
+      if (mod && e.key.toLowerCase() === "s") { e.preventDefault(); saveCurrent(); return; }
+      if (mod && (e.key === "=" || e.key === "+")) { e.preventDefault(); setZoom((z) => clamp(Number((z + 0.1).toFixed(2)), 0.5, 2)); return; }
+      if (mod && e.key === "-") { e.preventDefault(); setZoom((z) => clamp(Number((z - 0.1).toFixed(2)), 0.5, 2)); return; }
+      if (mod && e.key === "0") { e.preventDefault(); setZoom(1); return; }
+      if (!selectedDecoration) return;
+      if (e.key === "Delete" || e.key === "Backspace") { e.preventDefault(); removeDecoration(selectedDecoration.id); return; }
+      if (e.key === "Escape") { selectBubble(); return; }
+      const step = e.shiftKey ? 10 : 1;
+      const moves: Record<string, [number, number]> = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
+      const mv = moves[e.key];
+      if (mv) {
+        e.preventDefault();
+        updateDecoration(selectedDecoration.id, {
+          left: num(selectedDecoration.left, 0) + mv[0], top: num(selectedDecoration.top, 0) + mv[1],
+          anchor: undefined, x: undefined, y: undefined, right: undefined, bottom: undefined,
+        });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  const zoomBy = (delta: number) => setZoom((z) => clamp(Number((z + delta).toFixed(2)), 0.5, 2));
+
   return (
-    <div>
-      <div className={styles.studio}>
-        {/* LEFT */}
-        <aside className={styles.panel}>
-          <div className={styles.panelInner}>
-            <div className={styles.panelHeader}>
-              <div>
-                <h3 className={styles.panelTitle}>Assets & tools</h3>
-                <p className={styles.subtle}>Build your character</p>
-              </div>
-            </div>
-            <div className={styles.stack}>
-              <Section title="My Assets" icon={icon("image")} open={!!openSections.assets} onToggle={() => setOpenSections(s => ({ ...s, assets: !s.assets }))}>
-                <div className={styles.stack}>
-                  <button className={styles.uploadBtn} onClick={() => fileRef.current?.click()} type="button">
-                    <span>{icon("upload")}</span> Upload images
-                  </button>
+    <div className={styles.editor}>
+      {/* TOP BAR */}
+      <header className={styles.topbar}>
+        <div className={styles.topLeft}>
+          <button type="button" className={styles.homeBtn} onClick={onExit} title="Back to the home page">
+            {icon("back")}
+            <LogoMark />
+          </button>
+          <span className={styles.topSep} />
+          <div className={styles.fileName}>
+            <span className={styles.fileCrumb}>Bubble Studio /</span>
+            <input
+              aria-label="Design name"
+              className={styles.nameInput}
+              value={design.name}
+              onChange={(e) => patchDesign({ name: e.target.value }, false)}
+            />
+          </div>
+          {notice && <span className={styles.notice}>{icon("check")} {notice}</span>}
+        </div>
+
+        <div className={styles.topCenter}>
+          <div className={styles.modeTabs}>
+            <button type="button" className={`${styles.modeTab} ${design.previewMode === "canvas" ? styles.modeTabActive : ""}`} onClick={() => patchDesign({ previewMode: "canvas" }, false)}>{icon("canvas")}<span>Canvas</span></button>
+            <button type="button" className={`${styles.modeTab} ${design.previewMode === "chat" ? styles.modeTabActive : ""}`} onClick={() => patchDesign({ previewMode: "chat" }, false)}>{icon("chat")}<span>Chat preview</span></button>
+          </div>
+        </div>
+
+        <div className={styles.topRight}>
+          <div className={styles.toolGroup}>
+            <button type="button" className={styles.iconBtn} title="Undo (⌘Z)" onClick={undo} disabled={history.length === 0}>{icon("undo")}</button>
+            <button type="button" className={styles.iconBtn} title="Redo (⇧⌘Z)" onClick={redo} disabled={future.length === 0}>{icon("redo")}</button>
+          </div>
+          <div className={`${styles.toolGroup} ${styles.hideSm}`}>
+            <button type="button" className={styles.iconBtn} title="Zoom out (⌘−)" onClick={() => zoomBy(-0.1)}>{icon("zoomOut")}</button>
+            <button type="button" className={styles.zoomLabel} title="Reset zoom (⌘0)" onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+            <button type="button" className={styles.iconBtn} title="Zoom in (⌘+)" onClick={() => zoomBy(0.1)}>{icon("zoomIn")}</button>
+          </div>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.hideSm}`} onClick={newDesign}>{icon("plus")} New</button>
+          <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={saveCurrent} title="Save (⌘S)">{icon("save")} <span className={styles.hideXs}>Save</span></button>
+        </div>
+      </header>
+
+      <div className={styles.workspace}>
+        {/* LEFT PANEL */}
+        <aside className={`${styles.sidebar} ${styles.leftPanel} ${mobilePanel === "left" ? styles.mobileShow : ""}`}>
+          <div className={styles.panelTabs} role="tablist">
+            {([
+              ["build", "Build"],
+              ["layers", `Layers${design.decorations.length ? ` · ${design.decorations.length}` : ""}`],
+              ["saved", `Saved${saved.length ? ` · ${saved.length}` : ""}`],
+            ] as const).map(([id, label]) => (
+              <button key={id} type="button" role="tab" aria-selected={leftTab === id} className={`${styles.panelTab} ${leftTab === id ? styles.panelTabActive : ""}`} onClick={() => setLeftTab(id)}>{label}</button>
+            ))}
+          </div>
+
+          <div className={styles.panelScroll}>
+            {leftTab === "build" && (
+              <>
+                <Group title="Assets" icon={icon("image")}>
+                  <button className={styles.uploadBtn} onClick={() => fileRef.current?.click()} type="button">{icon("upload")} Upload images</button>
                   <input ref={fileRef} className={styles.hiddenInput} type="file" accept={ACCEPT} multiple onChange={(e) => void handleUpload(e.target.files)} />
-                  <p className={styles.muted}>PNG, JPG, JPEG, WebP. Transparent PNG works great for character parts.</p>
                   {assets.length === 0 ? (
                     <div className={styles.emptyAssets}>No assets yet. Upload a head, hands, ears, tails, or stickers to start creating.</div>
                   ) : (
@@ -479,85 +579,112 @@ export function BubbleStudio() {
                       ))}
                     </div>
                   )}
-                </div>
-              </Section>
+                  <p className={styles.muted}>Click an asset to drop it on the bubble. PNG, JPG or WebP; transparent PNGs work best.</p>
+                </Group>
 
-              <Section title="Characters" icon="☺" open={!!openSections.characters} onToggle={() => setOpenSections(s => ({ ...s, characters: !s.characters }))}>
-                <div className={styles.stack}>
-                  <p className={styles.muted}>Start from a built-in style, then customize it freely.</p>
+                <Group title="Start from a character" icon={icon("user")}>
                   <div className={styles.presetRow}>
                     {BUILT_IN_STYLE_IDS.map((id) => {
                       const st = getBubbleStyle(id);
                       return <button key={id} type="button" className={styles.presetBtn} onClick={() => applyBuiltinCharacter(id)}>{st?.name ?? id}</button>;
                     })}
                   </div>
-                </div>
-              </Section>
+                </Group>
 
-              <Section title="Decorations" icon="✦" open={!!openSections.decorations} onToggle={() => setOpenSections(s => ({ ...s, decorations: !s.decorations }))}>
-                <div className={styles.stack}>
-                  <p className={styles.muted}>Click an asset to add it. Then drag it on the canvas.</p>
-                  <div className={styles.btnRow}>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => { const a = assets[0]; if (a) addDecorationFromAsset(a); else fileRef.current?.click(); }}>{icon("plus")} Add selected asset</button>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={clearDecorations} disabled={design.decorations.length === 0}>{icon("trash")} Clear all</button>
+                <Group title="Canvas" icon={icon("palette")}>
+                  <div className={styles.swatchRow}>
+                    {[["#fcfbf9", "Paper"], ["#1f1d1b", "Night"], ["#e8f1ff", "Sky"], ["#fdeee8", "Peach"]].map(([c, label]) => (
+                      <button key={c} type="button" title={label} aria-label={label} className={`${styles.swatchBtn} ${design.chatBackground === c ? styles.swatchBtnActive : ""}`} style={{ background: c }} onClick={() => patchDesign({ chatBackground: c! })} />
+                    ))}
+                    <label className={styles.swatchCustom} title="Custom colour">
+                      <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(design.chatBackground) ? design.chatBackground : "#fcfbf9"} onChange={(e) => patchDesign({ chatBackground: e.target.value }, false)} />
+                    </label>
                   </div>
-                </div>
-              </Section>
+                </Group>
+              </>
+            )}
 
-              <Section title="Layers" icon={icon("layers")} open={!!openSections.layers} onToggle={() => setOpenSections(s => ({ ...s, layers: !s.layers }))}>
+            {leftTab === "layers" && (
+              <div className={styles.layersPane}>
+                <div className={`${styles.layerItem} ${design.selected.kind === "bubble" ? styles.layerItemActive : ""}`} onClick={selectBubble} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") selectBubble(); }}>
+                  <span className={styles.layerThumbIcon}>{icon("chat")}</span>
+                  <span className={styles.layerName}>Bubble</span>
+                </div>
                 {design.decorations.length === 0 ? (
-                  <p className={styles.muted}>No decorations yet. Add an image to see layers.</p>
+                  <p className={styles.emptyNote}>No decorations yet. Add an asset from the Build tab.</p>
                 ) : (
                   <div className={styles.layersList}>
-                    {design.decorations.slice().sort((a,b)=>num(b.zIndex,2)-num(a.zIndex,2)).map((d) => (
-                      <div key={d.id} className={`${styles.layerItem} ${design.selected.kind === "decoration" && design.selected.id === d.id ? styles.layerItemActive : ""}`} onClick={() => selectDecoration(d.id)} role="button" tabIndex={0} onKeyDown={(e)=>{if(e.key==='Enter')selectDecoration(d.id);}}>
+                    {design.decorations.slice().sort((a, b) => num(b.zIndex, 2) - num(a.zIndex, 2)).map((d) => (
+                      <div key={d.id} className={`${styles.layerItem} ${styles.layerChild} ${design.selected.kind === "decoration" && design.selected.id === d.id ? styles.layerItemActive : ""}`} onClick={() => selectDecoration(d.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") selectDecoration(d.id); }}>
                         <img className={styles.layerThumb} src={d.src} alt="" />
                         <span className={styles.layerName}>{d.name}</span>
                         <div className={styles.layerActions}>
-                          <button type="button" className={styles.miniIconBtn} title="Bring forward" onClick={(e)=>{e.stopPropagation(); moveLayer(d.id, 1);}}>↑</button>
-                          <button type="button" className={styles.miniIconBtn} title="Send backward" onClick={(e)=>{e.stopPropagation(); moveLayer(d.id, -1);}}>↓</button>
+                          <button type="button" className={styles.miniIconBtn} title="Bring forward" onClick={(e) => { e.stopPropagation(); moveLayer(d.id, 1); }}>{icon("up")}</button>
+                          <button type="button" className={styles.miniIconBtn} title="Send backward" onClick={(e) => { e.stopPropagation(); moveLayer(d.id, -1); }}>{icon("down")}</button>
+                          <button type="button" className={styles.miniIconBtn} title="Delete" onClick={(e) => { e.stopPropagation(); removeDecoration(d.id); }}>{icon("trash")}</button>
                         </div>
                       </div>
                     ))}
                   </div>
                 )}
-              </Section>
+                {design.decorations.length > 0 && (
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={clearDecorations}>{icon("trash")} Clear all decorations</button>
+                )}
+              </div>
+            )}
 
-              <Section title="Canvas background" icon={icon("palette")} open={!!openSections.background} onToggle={() => setOpenSections(s => ({ ...s, background: !s.background }))}>
-                <div className={styles.stack}>
-                  <div className={styles.field}>
-                    <label>Preview background</label>
-                    <input type="color" value={/^#[0-9a-fA-F]{6}$/.test(design.chatBackground) ? design.chatBackground : "#2a2a2a"} onChange={(e) => patchDesign({ chatBackground: e.target.value }, false)} />
-                  </div>
-                  <div className={styles.presetRow}>
-                    {["#2a2a2a", "#f5efe6", "#e8f1ff", "#1f2a1f"].map((c) => (
-                      <button key={c} type="button" className={`${styles.presetBtn} ${design.chatBackground === c ? styles.presetBtnActive : ""}`} onClick={() => patchDesign({ chatBackground: c })}>{c}</button>
-                    ))}
-                  </div>
+            {leftTab === "saved" && (
+              <div className={styles.savedPane}>
+                <div className={styles.btnRow}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={saveCurrent}>{icon("save")} Save current</button>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={saveAsCopy}>{icon("copy")} Save a copy</button>
                 </div>
-              </Section>
-            </div>
+                {saved.length === 0 ? (
+                  <div className={styles.savedEmpty}>No saved bubbles yet. Press <strong>Save</strong> when you like a design.</div>
+                ) : (
+                  saved.map((item) => (
+                    <article key={item.id} className={`${styles.savedCard} ${item.id === design.id ? styles.savedCardActive : ""}`}>
+                      <button type="button" className={styles.savedPreview} onClick={() => loadSaved(item)} title="Open this design">
+                        <ChatBubble
+                          shape={item.design.shape}
+                          side={item.design.side}
+                          background={item.design.bubble.background}
+                          textColor={item.design.bubble.color}
+                          borderRadius={item.design.bubble.borderRadius}
+                          border={item.design.bubble.border}
+                          padding={item.design.bubble.padding}
+                          boxShadow={item.design.bubble.boxShadow}
+                          maxWidth={160}
+                          minWidth={60}
+                          fontFamily={item.design.bubble.fontFamily}
+                          fontSize={12}
+                          decorations={item.design.decorations.map(toDecoration)}
+                          replaceDecorations
+                          animated={false}
+                        >
+                          {item.design.message.slice(0, 24) || "Bubble"}
+                        </ChatBubble>
+                      </button>
+                      <div className={styles.savedInfo}>
+                        <div className={styles.savedText}>
+                          <p className={styles.savedName}>{item.name}</p>
+                          <p className={styles.savedMeta}>{new Date(item.updatedAt).toLocaleDateString()}</p>
+                        </div>
+                        <div className={styles.savedActions}>
+                          <button type="button" className={styles.miniIconBtn} title="Rename" onClick={() => renameSaved(item.id)}>{icon("type")}</button>
+                          <button type="button" className={styles.miniIconBtn} title="Delete" onClick={() => deleteSaved(item.id)}>{icon("trash")}</button>
+                        </div>
+                      </div>
+                    </article>
+                  ))
+                )}
+              </div>
+            )}
           </div>
         </aside>
 
-        {/* CENTER */}
-        <main className={`${styles.panel} ${styles.canvasPanel}`}>
-          <div className={styles.canvasTop}>
-            <div className={styles.modeTabs}>
-              <button type="button" className={`${styles.modeTab} ${design.previewMode === "canvas" ? styles.modeTabActive : ""}`} onClick={() => patchDesign({ previewMode: "canvas" }, false)}>{icon("canvas")} Bubble Canvas</button>
-              <button type="button" className={`${styles.modeTab} ${design.previewMode === "chat" ? styles.modeTabActive : ""}`} onClick={() => patchDesign({ previewMode: "chat" }, false)}>{icon("chat")} Chat Preview</button>
-            </div>
-            <div className={styles.canvasToolbar}>
-              <button type="button" className={styles.iconBtn} title="Undo" onClick={undo} disabled={history.length === 0}>{icon("undo")}</button>
-              <button type="button" className={styles.iconBtn} title="Redo" onClick={redo} disabled={future.length === 0}>{icon("redo")}</button>
-              <span style={{ width: 1, height: 20, background: "rgba(26,22,18,0.12)" }} />
-              <button type="button" className={styles.iconBtn} title="Zoom out" onClick={() => setZoom((z) => clamp(Number((z - 0.1).toFixed(2)), 0.5, 2))}>{icon("zoomOut")}</button>
-              <span className={styles.zoomLabel}>{Math.round(zoom * 100)}%</span>
-              <button type="button" className={styles.iconBtn} title="Zoom in" onClick={() => setZoom((z) => clamp(Number((z + 0.1).toFixed(2)), 0.5, 2))}>{icon("zoomIn")}</button>
-              <button type="button" className={styles.iconBtn} title="Reset zoom" onClick={() => setZoom(1)}>{icon("reset")}</button>
-            </div>
-          </div>
-
+        {/* CANVAS */}
+        <main className={styles.canvasArea} aria-label="Canvas">
           <div className={`${styles.stageWrap} ${isDark ? styles.stageWrapDark : ""}`}
                onPointerMove={onStagePointerMove} onPointerUp={onStagePointerUp} onPointerLeave={onStagePointerUp}
                onPointerDown={() => { if (!drag) selectBubble(); }}>
@@ -586,7 +713,6 @@ export function BubbleStudio() {
                       >
                         {design.message || " "}
                       </ChatBubble>
-                      {/* selection overlays */}
                       <div className={styles.overlayLayer} style={{ width: surfaceSize.w, height: surfaceSize.h, left: surfaceOffset.left, top: surfaceOffset.top }}>
                         {visibleDecorations.map((d) => {
                           const left = num(d.left, 0);
@@ -597,7 +723,7 @@ export function BubbleStudio() {
                           return (
                             <div key={d.id}
                               className={`${styles.decoOverlay} ${selected ? styles.decoOverlaySelected : ""}`}
-                              style={{ left, top, width: w, height: h, transform: `rotate(${num(d.rotate,0)}deg)`, opacity: d.opacity ?? 1 }}
+                              style={{ left, top, width: w, height: h, transform: `rotate(${num(d.rotate, 0)}deg)`, opacity: d.opacity ?? 1 }}
                               onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "move")}>
                               {selected && <div className={styles.decoLabel}>{d.name}</div>}
                               {selected && <div className={`${styles.decoHandle} ${styles.decoHandleSE}`} onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "resize")} />}
@@ -634,9 +760,6 @@ export function BubbleStudio() {
                       {design.message || " "}
                     </ChatBubble>
                   </div>
-                  <div className={`${styles.chatRow} ${design.side === "outgoing" ? styles.chatRowOut : styles.chatRowIn}`}>
-                    <div className={`${styles.miniMsg} ${styles.miniMsgOut}`} style={{opacity:0.85, fontSize:'0.78rem'}}>Try switching side / length above</div>
-                  </div>
                   <div className={`${styles.chatRow} ${design.side === "outgoing" ? styles.chatRowIn : styles.chatRowOut}`}>
                     <div className={`${styles.miniMsg} ${design.side === "outgoing" ? styles.miniMsgIn : styles.miniMsgOut}`}>Love it. So expressive!</div>
                   </div>
@@ -645,79 +768,94 @@ export function BubbleStudio() {
             </div>
           </div>
 
-          <div className={styles.canvasFooter}>
-            <p className={styles.hint}>
-              {design.previewMode === "canvas"
-                ? "Tip: click an asset to add it, then drag to position. Resize with the corner handle. Canvas edits in incoming layout; use Chat Preview for outgoing."
-                : "Chat preview shows your bubble in a conversation context."}
-              {notice ? ` — ${notice}` : ""}
-            </p>
-            <div className={styles.btnRow}>
-              <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={resetDesign}>Reset</button>
-              <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={newDesign}>New design</button>
-              <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={saveCurrent}>{icon("save")} Save bubble</button>
-            </div>
+          <div className={styles.canvasHint}>
+            {design.previewMode === "canvas"
+              ? <>Drag to move · Corner handle to resize · <kbd>⌫</kbd> delete · <kbd>←↑→↓</kbd> nudge</>
+              : <>Previewing your bubble in a conversation</>}
+          </div>
+          <div className={styles.zoomFloat}>
+            <button type="button" className={styles.iconBtn} title="Zoom out" onClick={() => zoomBy(-0.1)}>{icon("zoomOut")}</button>
+            <button type="button" className={styles.zoomLabel} onClick={() => setZoom(1)}>{Math.round(zoom * 100)}%</button>
+            <button type="button" className={styles.iconBtn} title="Zoom in" onClick={() => zoomBy(0.1)}>{icon("zoomIn")}</button>
           </div>
         </main>
 
-        {/* RIGHT */}
-        <aside className={styles.panel}>
-          <div className={styles.panelInner}>
-            <div className={styles.panelHeader}>
-              <div>
-                <h3 className={styles.panelTitle}>Properties</h3>
-                <p className={styles.subtle}>Selected: {selectionLabel}</p>
-              </div>
-            </div>
+        {/* RIGHT PANEL */}
+        <aside className={`${styles.sidebar} ${styles.rightPanel} ${mobilePanel === "right" ? styles.mobileShow : ""}`}>
+          <div className={styles.panelTabs} role="tablist">
+            <button type="button" role="tab" aria-selected={rightTab === "design"} className={`${styles.panelTab} ${rightTab === "design" ? styles.panelTabActive : ""}`} onClick={() => setRightTab("design")}>Design</button>
+            <button type="button" role="tab" aria-selected={rightTab === "code"} className={`${styles.panelTab} ${rightTab === "code" ? styles.panelTabActive : ""}`} onClick={() => setRightTab("code")}>Code</button>
+            <span className={styles.selectionTag}>{selectionLabel}</span>
+          </div>
 
-            <div className={styles.stack}>
-              <Section title="Message & preview" icon={icon("chat")} open={!!openSections.chat} onToggle={() => setOpenSections(s => ({ ...s, chat: !s.chat }))}>
-                <div className={styles.stack}>
+          <div className={styles.panelScroll}>
+            {rightTab === "design" && (
+              <>
+                {selectedDecoration && (
+                  <Group title="Decoration" icon={icon("sparkle")}>
+                    <div className={styles.fieldRow}>
+                      <NumField label="X" value={num(selectedDecoration.left, 0)} onChange={(v) => updateDecoration(selectedDecoration.id, { left: v, anchor: undefined, x: undefined, right: undefined })} />
+                      <NumField label="Y" value={num(selectedDecoration.top, 0)} onChange={(v) => updateDecoration(selectedDecoration.id, { top: v, anchor: undefined, y: undefined, bottom: undefined })} />
+                    </div>
+                    <div className={styles.fieldRow}>
+                      <NumField label="W" value={num(selectedDecoration.width, 72)} onChange={(v) => updateDecoration(selectedDecoration.id, { width: v })} />
+                      <NumField label="H" value={num(selectedDecoration.height, num(selectedDecoration.width, 72))} onChange={(v) => updateDecoration(selectedDecoration.id, { height: v })} />
+                    </div>
+                    <div className={styles.field}>
+                      <div className={styles.labelRow}><label>Rotation</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.rotate, 0))}°</span></div>
+                      <input type="range" min={-180} max={180} value={num(selectedDecoration.rotate, 0)} onChange={(e) => updateDecoration(selectedDecoration.id, { rotate: Number(e.target.value) })} />
+                    </div>
+                    <div className={styles.field}>
+                      <div className={styles.labelRow}><label>Opacity</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.opacity, 1) * 100)}%</span></div>
+                      <input type="range" min={10} max={100} value={Math.round(num(selectedDecoration.opacity, 1) * 100)} onChange={(e) => updateDecoration(selectedDecoration.id, { opacity: Number(e.target.value) / 100 })} />
+                    </div>
+                    <div className={styles.segRow}>
+                      <button type="button" className={`${styles.segBtn} ${selectedDecoration.flipX ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(selectedDecoration.id, { flipX: !selectedDecoration.flipX })}>Flip H</button>
+                      <button type="button" className={`${styles.segBtn} ${selectedDecoration.flipY ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(selectedDecoration.id, { flipY: !selectedDecoration.flipY })}>Flip V</button>
+                      <button type="button" className={styles.segBtn} onClick={() => bringToFront(selectedDecoration.id)}>Front</button>
+                      <button type="button" className={styles.segBtn} onClick={() => sendToBack(selectedDecoration.id)}>Back</button>
+                    </div>
+                    <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => removeDecoration(selectedDecoration.id)}>{icon("trash")} Remove decoration</button>
+                  </Group>
+                )}
+
+                <Group title="Message" icon={icon("chat")}>
                   <div className={styles.field}>
-                    <label>Message text</label>
-                    <textarea rows={3} value={design.message} onChange={(e) => patchDesign({ message: e.target.value }, false)} />
+                    <textarea aria-label="Message text" rows={3} value={design.message} onChange={(e) => patchDesign({ message: e.target.value }, false)} />
                   </div>
-                  <div className={styles.presetRow}>
-                    <button type="button" className={styles.presetBtn} onClick={() => patchDesign({ message: "Hi!" })}>Short</button>
-                    <button type="button" className={styles.presetBtn} onClick={() => patchDesign({ message: "Can't wait to see you later!" })}>Medium</button>
-                    <button type="button" className={styles.presetBtn} onClick={() => patchDesign({ message: "This is a longer message to test wrapping, spacing, and how your decorations behave when the bubble grows." })}>Long</button>
+                  <div className={styles.segRow}>
+                    <button type="button" className={styles.segBtn} onClick={() => patchDesign({ message: "Hi!" })}>Short</button>
+                    <button type="button" className={styles.segBtn} onClick={() => patchDesign({ message: "Can't wait to see you later!" })}>Medium</button>
+                    <button type="button" className={styles.segBtn} onClick={() => patchDesign({ message: "This is a longer message to test wrapping, spacing, and how your decorations behave when the bubble grows." })}>Long</button>
                   </div>
-                  <div className={styles.fieldRow}>
-                    <div className={styles.field}>
-                      <label>Side</label>
-                      <select value={design.side} onChange={(e) => patchDesign({ side: e.target.value as "incoming" | "outgoing" })}>
-                        <option value="incoming">Incoming</option>
-                        <option value="outgoing">Outgoing</option>
-                      </select>
-                    </div>
-                    <div className={styles.field}>
-                      <label>Preview mode</label>
-                      <select value={design.previewMode} onChange={(e) => patchDesign({ previewMode: e.target.value as StudioPreviewMode }, false)}>
-                        <option value="canvas">Canvas</option>
-                        <option value="chat">Chat</option>
-                      </select>
+                  <div className={styles.field}>
+                    <label>Side</label>
+                    <div className={styles.segRow}>
+                      <button type="button" className={`${styles.segBtn} ${design.side === "incoming" ? styles.segBtnActive : ""}`} onClick={() => patchDesign({ side: "incoming" })}>Incoming</button>
+                      <button type="button" className={`${styles.segBtn} ${design.side === "outgoing" ? styles.segBtnActive : ""}`} onClick={() => patchDesign({ side: "outgoing" })}>Outgoing</button>
                     </div>
                   </div>
-                </div>
-              </Section>
+                </Group>
 
-              <Section title="Bubble appearance" icon={icon("palette")} open={!!openSections.appearance} onToggle={() => setOpenSections(s => ({ ...s, appearance: !s.appearance }))}>
-                <div className={styles.stack}>
+                <Group title="Fill & stroke" icon={icon("palette")}>
                   <div className={styles.fieldRow}>
-                    <div className={styles.field}><label>Background</label><input type="color" value={asHex(design.bubble.background, "#fff0c2")} onChange={(e) => updateBubble({ background: e.target.value })} /></div>
-                    <div className={styles.field}><label>Text color</label><input type="color" value={asHex(design.bubble.color, "#352817")} onChange={(e) => updateBubble({ color: e.target.value })} /></div>
+                    <ColorField label="Fill" value={asHex(design.bubble.background, "#fff0c2")} onChange={(v) => updateBubble({ background: v })} />
+                    <ColorField label="Text" value={asHex(design.bubble.color, "#352817")} onChange={(v) => updateBubble({ color: v })} />
                   </div>
                   <div className={styles.fieldRow}>
-                    <div className={styles.field}><label>Border color</label><input type="color" value={borderColorFrom(design.bubble.border) ?? "#f0d98a"} onChange={(e) => updateBubble({ border: `${borderWidthFrom(design.bubble.border)}px solid ${e.target.value}` })} /></div>
-                    <div className={styles.field}><label>Border width</label><input type="range" min={0} max={8} value={borderWidthFrom(design.bubble.border)} onChange={(e) => updateBubble({ border: `${e.target.value}px solid ${borderColorFrom(design.bubble.border) ?? "#f0d98a"}` })} /></div>
+                    <ColorField label="Stroke" value={borderColorFrom(design.bubble.border) ?? "#f0d98a"} onChange={(v) => updateBubble({ border: `${borderWidthFrom(design.bubble.border)}px solid ${v}` })} />
+                    <NumField label="Width" value={borderWidthFrom(design.bubble.border)} min={0} max={8} onChange={(v) => updateBubble({ border: `${v}px solid ${borderColorFrom(design.bubble.border) ?? "#f0d98a"}` })} />
                   </div>
+                </Group>
+
+                <Group title="Shape" icon={icon("canvas")}>
                   <div className={styles.field}>
                     <div className={styles.labelRow}><label>Corner radius</label><span className={styles.valuePill}>{numPx(design.bubble.borderRadius, 24)}px</span></div>
                     <input type="range" min={0} max={48} value={numPx(design.bubble.borderRadius, 24)} onChange={(e) => updateBubble({ borderRadius: `${e.target.value}px` })} />
                   </div>
                   <div className={styles.field}>
                     <div className={styles.labelRow}><label>Padding</label><span className={styles.valuePill}>{numPx(design.bubble.padding, 18)}px</span></div>
-                    <input type="range" min={8} max={36} value={numPx(design.bubble.padding, 18)} onChange={(e) => { const v = Number(e.target.value); updateBubble({ padding: `${Math.round(v*0.75)}px ${v}px` }); }} />
+                    <input type="range" min={8} max={36} value={numPx(design.bubble.padding, 18)} onChange={(e) => { const v = Number(e.target.value); updateBubble({ padding: `${Math.round(v * 0.75)}px ${v}px` }); }} />
                   </div>
                   <div className={styles.field}>
                     <label>Shadow</label>
@@ -728,14 +866,11 @@ export function BubbleStudio() {
                       <option value="0 14px 34px rgba(0,0,0,0.16)">Strong</option>
                     </select>
                   </div>
-                </div>
-              </Section>
+                </Group>
 
-              <Section title="Typography" icon={icon("type")} open={!!openSections.typography} onToggle={() => setOpenSections(s => ({ ...s, typography: !s.typography }))}>
-                <div className={styles.stack}>
+                <Group title="Text" icon={icon("type")}>
                   <div className={styles.field}>
-                    <label>Font family</label>
-                    <select value={design.bubble.fontFamily ?? '"DM Sans", sans-serif'} onChange={(e) => updateBubble({ fontFamily: e.target.value })}>
+                    <select aria-label="Font family" value={design.bubble.fontFamily ?? '"DM Sans", sans-serif'} onChange={(e) => updateBubble({ fontFamily: e.target.value })}>
                       <option value='"DM Sans", sans-serif'>DM Sans</option>
                       <option value='"Fredoka", sans-serif'>Fredoka</option>
                       <option value='Georgia, serif'>Georgia</option>
@@ -743,123 +878,91 @@ export function BubbleStudio() {
                     </select>
                   </div>
                   <div className={styles.field}>
-                    <div className={styles.labelRow}><label>Font size</label><span className={styles.valuePill}>{numPx(design.bubble.fontSize, 16)}px</span></div>
+                    <div className={styles.labelRow}><label>Size</label><span className={styles.valuePill}>{numPx(design.bubble.fontSize, 16)}px</span></div>
                     <input type="range" min={12} max={28} value={numPx(design.bubble.fontSize, 16)} onChange={(e) => updateBubble({ fontSize: Number(e.target.value) })} />
                   </div>
-                </div>
-              </Section>
+                </Group>
 
-              {selectedDecoration && (
-                <Section title="Decoration" icon="✦" open={true} onToggle={() => {}}>
-                  <div className={styles.stack}>
-                    <div className={styles.fieldRow}>
-                      <div className={styles.field}><label>Width</label><input type="number" value={Math.round(num(selectedDecoration.width, 72))} onChange={(e) => updateDecoration(selectedDecoration.id, { width: Number(e.target.value) })} /></div>
-                      <div className={styles.field}><label>Height</label><input type="number" value={Math.round(num(selectedDecoration.height, num(selectedDecoration.width,72)))} onChange={(e) => updateDecoration(selectedDecoration.id, { height: Number(e.target.value) })} /></div>
-                    </div>
-                    <div className={styles.fieldRow}>
-                      <div className={styles.field}><label>X</label><input type="number" value={Math.round(num(selectedDecoration.left, 0))} onChange={(e) => updateDecoration(selectedDecoration.id, { left: Number(e.target.value), anchor: undefined, x: undefined, right: undefined })} /></div>
-                      <div className={styles.field}><label>Y</label><input type="number" value={Math.round(num(selectedDecoration.top, 0))} onChange={(e) => updateDecoration(selectedDecoration.id, { top: Number(e.target.value), anchor: undefined, y: undefined, bottom: undefined })} /></div>
-                    </div>
-                    <div className={styles.field}>
-                      <div className={styles.labelRow}><label>Rotation</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.rotate,0))}°</span></div>
-                      <input type="range" min={-180} max={180} value={num(selectedDecoration.rotate, 0)} onChange={(e) => updateDecoration(selectedDecoration.id, { rotate: Number(e.target.value) })} />
-                    </div>
-                    <div className={styles.field}>
-                      <div className={styles.labelRow}><label>Opacity</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.opacity,1)*100)}%</span></div>
-                      <input type="range" min={10} max={100} value={Math.round(num(selectedDecoration.opacity,1)*100)} onChange={(e) => updateDecoration(selectedDecoration.id, { opacity: Number(e.target.value)/100 })} />
-                    </div>
-                    <div className={styles.btnRow}>
-                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => updateDecoration(selectedDecoration.id, { flipX: !selectedDecoration.flipX })}>Flip X</button>
-                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => updateDecoration(selectedDecoration.id, { flipY: !selectedDecoration.flipY })}>Flip Y</button>
-                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => bringToFront(selectedDecoration.id)}>Front</button>
-                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => sendToBack(selectedDecoration.id)}>Back</button>
-                    </div>
-                    <button type="button" className={`${styles.btn} ${styles.btnDanger}`} onClick={() => removeDecoration(selectedDecoration.id)}>{icon("trash")} Remove decoration</button>
-                  </div>
-                </Section>
-              )}
-
-              <Section title="Export" icon={icon("copy")} open={!!openSections.export} onToggle={() => setOpenSections(s => ({ ...s, export: !s.export }))}>
-                <div className={styles.exportBox}>
-                  <div className={styles.btnRow}>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={copyExample}>{copied ? "Copied!" : "Copy React example"}</button>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={exportJson}>Export design JSON</button>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => importRef.current?.click()}>Import JSON</button>
-                    <input ref={importRef} className={styles.hiddenInput} type="file" accept="application/json" onChange={(e) => void importJson(e.target.files?.[0] ?? null)} />
-                  </div>
-                  <p className={styles.inlineNote}>Exported JSON includes uploaded image data for portability. The React example uses placeholder <code>/assets/...</code> paths—replace them with your real files.</p>
-                  <pre className={styles.codeBlock}>{exampleCode}</pre>
+                <div className={styles.panelFooter}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={resetDesign}>{icon("reset")} Reset design</button>
                 </div>
-              </Section>
-            </div>
+              </>
+            )}
+
+            {rightTab === "code" && (
+              <div className={styles.exportBox}>
+                <div className={styles.btnRow}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnPrimary}`} onClick={copyExample}>{icon("copy")} {copied ? "Copied!" : "Copy React code"}</button>
+                </div>
+                <pre className={styles.codeBlock}>{exampleCode}</pre>
+                <p className={styles.inlineNote}>The React example uses placeholder <code>/assets/...</code> paths. Replace them with your real files.</p>
+                <div className={styles.divider} />
+                <p className={styles.groupLabel}>Design file</p>
+                <div className={styles.btnRow}>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={exportJson}>{icon("download")} Export JSON</button>
+                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => importRef.current?.click()}>{icon("upload")} Import JSON</button>
+                  <input ref={importRef} className={styles.hiddenInput} type="file" accept="application/json" onChange={(e) => void importJson(e.target.files?.[0] ?? null)} />
+                </div>
+                <p className={styles.inlineNote}>Exported JSON includes uploaded image data, so it opens anywhere.</p>
+              </div>
+            )}
           </div>
         </aside>
       </div>
 
-      <div className={styles.myBubbles}>
-        <div className={styles.myBubblesHeader}>
-          <div>
-            <h3 className={styles.panelTitle} style={{ fontSize: "1.35rem" }}>My Bubbles</h3>
-            <p className={styles.subtle}>Save your creations and come back to them later.</p>
-          </div>
-          <div className={styles.btnRow}>
-            <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={saveAsCopy}>Save as copy</button>
-          </div>
-        </div>
-        {saved.length === 0 ? (
-          <div className={styles.savedEmpty}>No saved bubbles yet. When you like a design, click <strong>Save bubble</strong>.</div>
-        ) : (
-          <div className={styles.myBubblesGrid}>
-            {saved.map((item) => (
-              <article key={item.id} className={styles.savedCard}>
-                <div className={styles.savedPreview}>
-                  <ChatBubble
-                    shape={item.design.shape}
-                    side={item.design.side}
-                    background={item.design.bubble.background}
-                    textColor={item.design.bubble.color}
-                    borderRadius={item.design.bubble.borderRadius}
-                    border={item.design.bubble.border}
-                    padding={item.design.bubble.padding}
-                    boxShadow={item.design.bubble.boxShadow}
-                    maxWidth={180}
-                    minWidth={60}
-                    fontFamily={item.design.bubble.fontFamily}
-                    fontSize={13}
-                    decorations={item.design.decorations.map(toDecoration)}
-                    replaceDecorations
-                    animated={false}
-                  >
-                    {item.design.message.slice(0, 28) || "Bubble"}
-                  </ChatBubble>
-                </div>
-                <div>
-                  <p className={styles.savedName}>{item.name}</p>
-                  <p className={styles.savedMeta}>{new Date(item.updatedAt).toLocaleDateString()}</p>
-                </div>
-                <div className={styles.savedActions}>
-                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => loadSaved(item)}>Edit</button>
-                  <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => renameSaved(item.id)}>Rename</button>
-                  <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => deleteSaved(item.id)}>Delete</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </div>
+      {/* Mobile: switch between the two panels under the canvas */}
+      <nav className={styles.mobileBar} aria-label="Panels">
+        <button type="button" className={`${styles.mobileTab} ${mobilePanel === "left" ? styles.mobileTabActive : ""}`} onClick={() => setMobilePanel("left")}>{icon("layers")} Build</button>
+        <button type="button" className={`${styles.mobileTab} ${mobilePanel === "right" ? styles.mobileTabActive : ""}`} onClick={() => setMobilePanel("right")}>{icon("palette")} Design</button>
+      </nav>
     </div>
   );
 }
 
-function Section(props: { title: string; icon?: string; open: boolean; onToggle: () => void; children: React.ReactNode }) {
+function Group(props: { title: string; icon?: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(true);
   return (
-    <div className={styles.section}>
-      <button type="button" className={styles.sectionHead} onClick={props.onToggle}>
-        <span className={styles.sectionHeadLeft}><span aria-hidden="true">{props.icon}</span>{props.title}</span>
-        <span aria-hidden="true">{props.open ? "▴" : "▾"}</span>
+    <section className={styles.group}>
+      <button type="button" className={styles.groupHead} onClick={() => setOpen((o) => !o)} aria-expanded={open}>
+        <span className={styles.groupTitle}>{props.icon}{props.title}</span>
+        <span className={`${styles.chevron} ${open ? styles.chevronOpen : ""}`}>{icon("chevron")}</span>
       </button>
-      {props.open && <div className={styles.sectionBody}>{props.children}</div>}
-    </div>
+      {open && <div className={styles.groupBody}>{props.children}</div>}
+    </section>
+  );
+}
+
+function NumField(props: { label: string; value: number; min?: number; max?: number; onChange: (v: number) => void }) {
+  return (
+    <label className={styles.numField}>
+      <span>{props.label}</span>
+      <input type="number" value={Math.round(props.value)} min={props.min} max={props.max} onChange={(e) => props.onChange(Number(e.target.value))} />
+    </label>
+  );
+}
+
+function ColorField(props: { label: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <label className={styles.colorField}>
+      <span className={styles.colorChip} style={{ background: props.value }}>
+        <input type="color" value={props.value} onChange={(e) => props.onChange(e.target.value)} />
+      </span>
+      <span className={styles.colorMeta}>
+        <span className={styles.colorLabel}>{props.label}</span>
+        <span className={styles.colorHex}>{props.value.toUpperCase()}</span>
+      </span>
+    </label>
+  );
+}
+
+function LogoMark() {
+  return (
+    <svg className={styles.logoMark} viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M6 4h20a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H14l-6 5v-5H6a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z" fill="currentColor" />
+      <circle cx="11.5" cy="14" r="2" fill="#fff" />
+      <circle cx="20.5" cy="14" r="2" fill="#fff" />
+      <path d="M13 18.5c1.6 1.4 4.4 1.4 6 0" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+    </svg>
   );
 }
 

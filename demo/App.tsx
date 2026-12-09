@@ -1,253 +1,810 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ChatBubble,
-  BubbleStylePicker,
   registerBubbleStyle,
-  listBubbleStyles,
+  hasBubbleStyle,
+  type BubbleSide,
 } from "expressive-chat-bubbles";
 import styles from "./App.module.css";
 import { BubbleStudio } from "./BubbleStudio";
 
-const BUILT_IN_IDS = [
-  "chombe",
-  "bubu",
-  "sunny",
-  "pox",
-  "drama-queen",
-  "mimi-shy",
-  "glam-diva",
-  "fro",
-  "mario",
-] as const;
-
-const CHARACTER_NAMES: Record<(typeof BUILT_IN_IDS)[number], string> = {
-  chombe: "Chombe",
-  bubu: "Bubu",
-  sunny: "Sunny",
-  pox: "Pox",
-  "drama-queen": "Drama Queen",
-  "mimi-shy": "Mimi Shy",
-  "glam-diva": "Glam Diva",
-  fro: "Fro",
-  mario: "Mario",
+type Character = {
+  id: string;
+  name: string;
+  trait: string;
+  blurb: string;
+  sample: string;
+  tint: string;
+  accent: string;
 };
 
-const SAMPLE_MESSAGES: Record<string, string> = {
-  chombe: "oink hello!",
-  bubu: "Hello there!",
-  sunny: "good morning!",
-  pox: "hey you...",
-  "drama-queen": "I'm so done!",
-  "mimi-shy": "Aww, thank you!",
-  "glam-diva": "Obviously, darling!",
-  fro: "Ribbit hello!",
-  mario: "Let's-a go!",
-};
+const CHARACTERS: Character[] = [
+  { id: "chombe", name: "Chombe", trait: "Playful", blurb: "A round pink pig with a curly tail.", sample: "oink hello!", tint: "#ffe9ef", accent: "#f06f92" },
+  { id: "bubu", name: "Bubu", trait: "Curious", blurb: "A bunny-eared friend peeking over the edge.", sample: "Hello there!", tint: "#e7f0e9", accent: "#3e5146" },
+  { id: "sunny", name: "Sunny", trait: "Cheerful", blurb: "A sunny chick perched on a cloud.", sample: "good morning!", tint: "#e4f0ff", accent: "#f0b800" },
+  { id: "pox", name: "Pox", trait: "Mischievous", blurb: "A little devil with horns and a tail.", sample: "hey you...", tint: "#fde9df", accent: "#ed521e" },
+  { id: "drama-queen", name: "Drama Queen", trait: "Dramatic", blurb: "Big feelings, glossy finish.", sample: "I'm so done!", tint: "#ffe6ea", accent: "#ef2d56" },
+  { id: "mimi-shy", name: "Mimi Shy", trait: "Bashful", blurb: "A bashful kitten hugging the bubble.", sample: "Aww, thank you!", tint: "#f2eafb", accent: "#9b6fd0" },
+  { id: "glam-diva", name: "Glam Diva", trait: "Fabulous", blurb: "Velvet, sparkles and a serif flourish.", sample: "Obviously, darling!", tint: "#f7e9f2", accent: "#7a1f63" },
+  { id: "fro", name: "Fro", trait: "Chill", blurb: "A calm pond friend with a cosy bubble.", sample: "Ribbit hello!", tint: "#dff0da", accent: "#5f9a52" },
+  { id: "mario", name: "Mario", trait: "Adventurous", blurb: "Arms out, ready for an adventure.", sample: "Let's-a go!", tint: "#dcebf8", accent: "#d2543c" },
+];
+
+const NAV = [
+  { id: "characters", label: "Characters" },
+  { id: "playground", label: "Playground" },
+  { id: "studio", label: "Studio" },
+  { id: "get-started", label: "Get started" },
+];
+
+const LENGTHS = {
+  short: "Hi!",
+  medium: "Are you free later today?",
+  long: "This is a longer message, so you can see how the bubble wraps and how the decorations stay anchored as it grows.",
+} as const;
+
+const INSTALL = "npm install expressive-chat-bubbles";
+
+function scrollToId(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function useHashRoute(): "home" | "studio" {
+  const read = () => (window.location.hash.startsWith("#/studio") ? "studio" : "home");
+  const [route, setRoute] = useState<"home" | "studio">(read);
+  useEffect(() => {
+    const onHash = () => setRoute(read());
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+  return route;
+}
+
+function openStudio() {
+  window.location.hash = "#/studio";
+}
 
 export function App() {
-  const [selected, setSelected] = useState("chombe");
-  const [registered, setRegistered] = useState(false);
+  const route = useHashRoute();
 
-  const registerCustom = () => {
-    registerBubbleStyle({
-      id: "meadow",
-      name: "Meadow",
-      shape: "default",
-      animated: true,
-      bubble: {
-        background: "linear-gradient(135deg, #dff5c8, #b7e4a4)",
-        color: "#24331f",
-        borderRadius: "22px 10px 22px 10px",
-        padding: "14px 18px",
-        maxWidth: 260,
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+    document.title =
+      route === "studio" ? "Bubble Studio · Expressive Bubbles" : "Expressive Bubbles · Chat bubbles with personality";
+  }, [route]);
+
+  if (route === "studio") {
+    return <BubbleStudio onExit={() => { window.location.hash = "#/"; }} />;
+  }
+  return <Landing />;
+}
+
+function Landing() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [active, setActive] = useState<string>("");
+  const [playChar, setPlayChar] = useState("chombe");
+
+  // Highlight the nav link for the section in view.
+  useEffect(() => {
+    const els = NAV.map((n) => document.getElementById(n.id)).filter(
+      (el): el is HTMLElement => Boolean(el),
+    );
+    if (typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => {
+        const visible = entries.filter((e) => e.isIntersecting);
+        if (visible[0]) setActive(visible[0].target.id);
       },
-      decorations: [],
-    });
-    setRegistered(true);
-    setSelected("meadow");
+      { rootMargin: "-45% 0px -50% 0px" },
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+
+  const go = (id: string) => {
+    setMenuOpen(false);
+    scrollToId(id);
+  };
+
+  const tryCharacter = (id: string) => {
+    setPlayChar(id);
+    scrollToId("playground");
   };
 
   return (
-    <div className={styles.page}>
-      <header className={styles.hero}>
-        <h1 className={styles.brand}>expressive-chat-bubbles</h1>
-        <p className={styles.tagline}>
-          Character-driven message bubbles for React — Chombe, Bubu, Sunny, Pox, Drama
-          Queen, Mimi Shy, Glam Diva, Fro, and Mario — each with its own silhouette,
-          palette, and decorations.
-        </p>
-        <div className={styles.heroBubbles}>
-          <div className={`${styles.heroRow} ${styles.heroRowBack}`}>
-            <ChatBubble className={styles.heroBubble} variant="drama-queen">
-              I&apos;m so done!
-            </ChatBubble>
-            <ChatBubble className={styles.heroBubble} variant="glam-diva">
-              Obviously, darling!
-            </ChatBubble>
-            <ChatBubble className={styles.heroBubble} variant="fro">
-              Ribbit hello!
-            </ChatBubble>
-            <ChatBubble className={styles.heroBubble} variant="mario">
-              Let&apos;s-a go!
-            </ChatBubble>
-          </div>
-          <div className={`${styles.heroRow} ${styles.heroRowFront}`}>
-            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
-              <ChatBubble variant="chombe">hello</ChatBubble>
-            </div>
-            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
-              <ChatBubble variant="bubu">Hello there!</ChatBubble>
-            </div>
-            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
-              <ChatBubble variant="sunny">hello</ChatBubble>
-            </div>
-            <div className={`${styles.heroBubble} ${styles.heroBig}`}>
-              <ChatBubble variant="pox">hey...</ChatBubble>
-            </div>
-            <ChatBubble className={styles.heroBubble} variant="mimi-shy">
-              Aww, thank you!
-            </ChatBubble>
-          </div>
+    <div className={styles.app}>
+      <div className={styles.backdrop} aria-hidden="true">
+        <span className={`${styles.blob} ${styles.blobCoral}`} />
+        <span className={`${styles.blob} ${styles.blobSun}`} />
+        <span className={`${styles.blob} ${styles.blobLilac}`} />
+        <span className={`${styles.blob} ${styles.blobMint}`} />
+        <span className={`${styles.blob} ${styles.blobPink}`} />
+      </div>
+      <header className={styles.nav}>
+        <div className={styles.navInner}>
+          <a href="#top" className={styles.logo} onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }}>
+            <LogoMark />
+            <span>Expressive Bubbles</span>
+          </a>
+          <nav className={`${styles.navLinks} ${menuOpen ? styles.navLinksOpen : ""}`} aria-label="Sections">
+            {NAV.map((n) => (
+              <a
+                key={n.id}
+                href={`#${n.id}`}
+                className={`${styles.navLink} ${active === n.id ? styles.navLinkActive : ""}`}
+                onClick={(e) => { e.preventDefault(); go(n.id); }}
+              >
+                {n.label}
+              </a>
+            ))}
+            <button type="button" className={`${styles.btn} ${styles.btnPrimary} ${styles.navCta}`} onClick={() => { setMenuOpen(false); openStudio(); }}>
+              Design a bubble
+            </button>
+          </nav>
+          <button
+            type="button"
+            className={styles.menuBtn}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((o) => !o)}
+          >
+            <Icon name={menuOpen ? "close" : "menu"} />
+          </button>
         </div>
       </header>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Style gallery</h2>
-        <p className={styles.sectionLead}>
-          Nine built-in compositions. Same API — different shapes and artwork.
-        </p>
-        <div className={styles.gallery}>
-          {BUILT_IN_IDS.map((id) => (
-            <article key={id} className={styles.card}>
-              <h3 className={styles.cardName}>{CHARACTER_NAMES[id]}</h3>
-              <div className={styles.previewStage}>
-                <ChatBubble variant={id}>{SAMPLE_MESSAGES[id]}</ChatBubble>
-              </div>
-            </article>
-          ))}
-        </div>
-      </section>
+      <main id="top">
+        <Hero onStart={() => go("get-started")} onStudio={openStudio} />
+        <Features />
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Incoming & outgoing</h2>
-        <p className={styles.sectionLead}>
-          The <code>side</code> prop mirrors composition for left or right alignment.
-        </p>
-        <div className={styles.conversation}>
-          <ChatBubble variant="bubu" side="incoming">
-            Are you free later?
-          </ChatBubble>
-          <ChatBubble variant="pox" side="outgoing">
-            Always. What&apos;s the plan?
-          </ChatBubble>
-          <ChatBubble variant="sunny" side="incoming">
-            Picnic in the park!
-          </ChatBubble>
-          <ChatBubble variant="chombe" side="outgoing">
-            Bring snacks. Lots of snacks.
-          </ChatBubble>
-          <ChatBubble variant="drama-queen" side="incoming">
-            I can&apos;t even believe this!
-          </ChatBubble>
-          <ChatBubble variant="drama-queen" side="outgoing">
-            You&apos;ll hear about this later!
-          </ChatBubble>
-          <ChatBubble variant="mimi-shy" side="outgoing">
-            Aww, you&apos;re the best.
-          </ChatBubble>
-          <ChatBubble variant="glam-diva" side="incoming">
-            Obviously, darling.
-          </ChatBubble>
-          <ChatBubble variant="glam-diva" side="outgoing">
-            The crown stays on.
-          </ChatBubble>
-          <ChatBubble variant="fro" side="incoming">
-            Ribbit, nice to meet you!
-          </ChatBubble>
-          <ChatBubble variant="fro" side="outgoing">
-            See you by the pond!
-          </ChatBubble>
-          <ChatBubble variant="mario" side="incoming">
-            It&apos;s-a me, Mario!
-          </ChatBubble>
-          <ChatBubble variant="mario" side="outgoing">
-            Let&apos;s-a go on an adventure!
-          </ChatBubble>
-        </div>
-      </section>
-
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Fluid sizing</h2>
-        <p className={styles.sectionLead}>
-          Message text drives the bubble width and height. Decorations stay anchored as
-          content grows — short, medium, and wrapping long messages for every theme.
-        </p>
-        {BUILT_IN_IDS.map((id) => (
-          <div key={id} style={{ marginBottom: 28 }}>
-            <h3 className={styles.cardName}>{CHARACTER_NAMES[id]}</h3>
-            <div className={styles.conversation}>
-              <ChatBubble variant={id}>Hi!</ChatBubble>
-              <ChatBubble variant={id}>Okay</ChatBubble>
-              <ChatBubble variant={id}>Hello there!</ChatBubble>
-              <ChatBubble variant={id}>
-                This is a longer message that should wrap naturally when the container
-                becomes narrow.
-              </ChatBubble>
-            </div>
+        <Section
+          id="characters"
+          eyebrow="The cast"
+          title="Nine characters, one component"
+          lead="Every character has its own shape, colours and artwork. Switching between them is a single prop."
+        >
+          <div className={styles.charGrid}>
+            {CHARACTERS.map((c, i) => (
+              <CharacterCard key={c.id} character={c} index={i} onTry={() => tryCharacter(c.id)} />
+            ))}
           </div>
-        ))}
-      </section>
+        </Section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Style picker</h2>
-        <p className={styles.sectionLead}>
-          Optional <code>BubbleStylePicker</code> for settings UIs. Includes registered customs.
-        </p>
-        <BubbleStylePicker value={selected} onChange={setSelected} />
-        <div style={{ marginTop: 18 }}>
-          <ChatBubble variant={selected} key={selected}>
-            Selected:{" "}
-            {listBubbleStyles().find((s: { id: string; name: string }) => s.id === selected)
-              ?.name ?? selected}
-          </ChatBubble>
-        </div>
-        <div className={styles.copyRow} style={{ marginTop: 14 }}>
-          <button type="button" className={styles.button} onClick={registerCustom}>
-            {registered ? "Meadow registered" : "Register custom “Meadow” style"}
-          </button>
-        </div>
-      </section>
+        <Section
+          id="playground"
+          eyebrow="Playground"
+          title="See it with your own words"
+          lead="Pick a character, type a message and flip sides. Bubbles grow with the text and mirror for outgoing messages."
+          tinted
+        >
+          <Playground character={playChar} onCharacter={setPlayChar} />
+        </Section>
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Bubble Studio</h2>
-        <p className={styles.sectionLead}>
-          Create your own expressive bubble. Upload character parts, drag them into place,
-          customize the style, then save or export your design.
-        </p>
-        <BubbleStudio />
-      </section>
+        <StudioTeaser onOpen={openStudio} />
 
-      <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Quick start</h2>
-        <pre className={styles.codeBlock}>{`npm install expressive-chat-bubbles
-
-import { ChatBubble } from "expressive-chat-bubbles";
-import "expressive-chat-bubbles/style.css";
-
-<ChatBubble variant="chombe">Hello!</ChatBubble>
-<ChatBubble variant="bubu">This is so cute!</ChatBubble>
-<ChatBubble variant="sunny">Good morning!</ChatBubble>
-<ChatBubble variant="pox">Hey you!</ChatBubble>
-<ChatBubble variant="drama-queen">I'm so done!</ChatBubble>
-<ChatBubble variant="mimi-shy">Aww, thank you!</ChatBubble>
-<ChatBubble variant="glam-diva">Obviously, darling!</ChatBubble>
-<ChatBubble variant="fro">Ribbit hello!</ChatBubble>
-<ChatBubble variant="mario">Let's-a go!</ChatBubble>`}</pre>
-      </section>
+        <Section
+          id="get-started"
+          eyebrow="Get started"
+          title="Up and running in a minute"
+          lead="A presentation-only library: drop it into any React chat UI you already have."
+          tinted
+        >
+          <GetStarted />
+        </Section>
+      </main>
 
       <footer className={styles.footer}>
-        Presentation library only — drop into any React chat UI you already have.
+        <div className={styles.footerInner}>
+          <span className={styles.logo}>
+            <LogoMark />
+            <span>Expressive Bubbles</span>
+          </span>
+          <span className={styles.footerNote}>MIT licensed · Made for React 18+</span>
+        </div>
       </footer>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------- Hero */
+
+function Hero({ onStart, onStudio }: { onStart: () => void; onStudio: () => void }) {
+  return (
+    <section className={styles.hero}>
+      <div className={styles.heroInner}>
+        <div className={styles.heroCopy}>
+          <h1 className={styles.heroTitle}>
+            Chat bubbles with <span className={styles.heroAccent}>personality</span>.
+          </h1>
+          <p className={styles.heroLead}>
+            Give every message a character. Pigs, bunnies, divas and more, each with its own
+            shape and artwork, behind one simple <code>&lt;ChatBubble /&gt;</code>.
+          </p>
+          <div className={styles.heroActions}>
+            <button type="button" className={`${styles.btn} ${styles.btnPrimary} ${styles.btnLg}`} onClick={onStart}>
+              Get started <Icon name="arrow" />
+            </button>
+            <button type="button" className={`${styles.btn} ${styles.btnGhost} ${styles.btnLg}`} onClick={onStudio}>
+              Open the studio
+            </button>
+          </div>
+          <CopyLine text={INSTALL} />
+        </div>
+
+        <div className={styles.heroChatScene}>
+          <LiveChat />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+const CHAT_SCRIPT: { variant: string; side: BubbleSide; text: string }[] = [
+  { variant: "bubu", side: "incoming", text: "Are you free later?" },
+  { variant: "pox", side: "outgoing", text: "Always. What's the plan?" },
+  { variant: "sunny", side: "incoming", text: "Picnic in the park!" },
+  { variant: "chombe", side: "outgoing", text: "Bring snacks. Lots of snacks." },
+  { variant: "fro", side: "incoming", text: "I'll bring lemonade!" },
+  { variant: "mario", side: "outgoing", text: "Let's-a go!" },
+  { variant: "bubu", side: "incoming", text: "See you at noon?" },
+  { variant: "pox", side: "outgoing", text: "Wouldn't miss it." },
+];
+
+const VISIBLE = 4;
+
+type LiveMsg = { key: number; index: number; leaving?: boolean };
+
+function usePrefersReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-reduced-motion: reduce)");
+    if (!mq) return;
+    const onChange = () => setReduced(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduced;
+}
+
+/** A looping conversation: someone types, the message lands, the oldest fades away. */
+function LiveChat() {
+  const reduced = usePrefersReducedMotion();
+  const [msgs, setMsgs] = useState<LiveMsg[]>(() => [0, 1, 2].map((i) => ({ key: i, index: i })));
+  const [typing, setTyping] = useState<number | null>(null);
+  const keyRef = useRef(1000);
+
+  useEffect(() => {
+    if (reduced) return;
+    let cancelled = false;
+    const timers: number[] = [];
+    const wait = (ms: number) => new Promise<void>((r) => timers.push(window.setTimeout(r, ms)));
+    let next = 3;
+
+    void (async () => {
+      await wait(1400);
+      while (!cancelled) {
+        const index = next % CHAT_SCRIPT.length;
+        // The oldest message starts fading as the next person starts typing.
+        setMsgs((m) => (m.length >= VISIBLE ? m.map((x, j) => (j === 0 ? { ...x, leaving: true } : x)) : m));
+        setTyping(index);
+        await wait(800);
+        if (cancelled) return;
+        setMsgs((m) => m.filter((x) => !x.leaving));
+        await wait(1000);
+        if (cancelled) return;
+        setTyping(null);
+        const key = keyRef.current++;
+        setMsgs((m) => [...m, { key, index }]);
+        next += 1;
+        await wait(2200);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      timers.forEach((t) => window.clearTimeout(t));
+    };
+  }, [reduced]);
+
+  // Tall characters can push the stack past the top: fade the overflow away.
+  const chatRef = useRef<HTMLDivElement>(null);
+  const anyLeaving = msgs.some((x) => x.leaving);
+  useEffect(() => {
+    const el = chatRef.current;
+    if (!el || anyLeaving) return;
+    // Measure once the entering row has finished growing.
+    const t = window.setTimeout(() => {
+      const rows = Array.from(el.children) as HTMLElement[];
+      const firstFitting = rows.findIndex((r) => r.offsetTop >= 0);
+      if (firstFitting <= 0) return;
+      setMsgs((m) => m.map((x, j) => (j < firstFitting ? { ...x, leaving: true } : x)));
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [msgs, typing, anyLeaving]);
+
+  // Faded messages leave the DOM once their fade-out has finished.
+  useEffect(() => {
+    if (!anyLeaving) return;
+    const t = window.setTimeout(() => setMsgs((m) => m.filter((x) => !x.leaving)), 700);
+    return () => window.clearTimeout(t);
+  }, [anyLeaving]);
+
+  const typingLine = typing === null ? null : CHAT_SCRIPT[typing];
+
+  return (
+    <div ref={chatRef} className={styles.heroChat} aria-label="Example conversation" aria-live="off">
+      {msgs.map((m) => {
+        const line = CHAT_SCRIPT[m.index]!;
+        return (
+          <div
+            key={m.key}
+            className={`${styles.liveMsg} ${line.side === "outgoing" ? styles.rowOut : styles.rowIn} ${m.leaving ? styles.liveMsgLeaving : ""}`}
+          >
+            <ChatBubble variant={line.variant} side={line.side}>{line.text}</ChatBubble>
+          </div>
+        );
+      })}
+      {typingLine && (
+        <div key={`typing-${typing}`} className={`${styles.liveMsg} ${styles.liveMsgGrow} ${typingLine.side === "outgoing" ? styles.rowOut : styles.rowIn}`}>
+          <div className={styles.typing} aria-label="Typing">
+            <span /><span /><span />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------ Features */
+
+function CharacterCard({ character: c, index, onTry }: { character: Character; index: number; onTry: () => void }) {
+  const [copied, copy] = useCopy();
+  const snippet = `<ChatBubble variant="${c.id}">${c.sample}</ChatBubble>`;
+  return (
+    <article className={styles.charCard} style={{ "--tint": c.tint, "--char": c.accent } as CSSProperties}>
+      <div className={styles.charStage}>
+        <span className={styles.charIndex}>{String(index + 1).padStart(2, "0")}</span>
+        <span className={styles.charTrait}>
+          <span className={styles.charDot} />
+          {c.trait}
+        </span>
+        <div className={styles.charBubble}>
+          <ChatBubble variant={c.id}>{c.sample}</ChatBubble>
+        </div>
+      </div>
+      <div className={styles.charBody}>
+        <h3 className={styles.charName}>{c.name}</h3>
+        <p className={styles.charBlurb}>{c.blurb}</p>
+        <div className={styles.charFooter}>
+          <button type="button" className={styles.chip} onClick={() => copy(snippet)} title="Copy code">
+            <code>variant="{c.id}"</code>
+            <Icon name={copied ? "check" : "copy"} />
+          </button>
+          <button type="button" className={styles.tryBtn} onClick={onTry}>
+            Try it <Icon name="arrow" />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+/* -------------------------------------------------------- Studio teaser */
+
+const TEASER_ASSETS = ["chick-face", "pig-ear", "fox-left-ear", "bubu", "pig-tail", "fox-nose"].map(
+  (n) => new URL(`../src/assets/${n}.png`, import.meta.url).href,
+);
+
+function StudioTeaser({ onOpen }: { onOpen: () => void }) {
+  const points: { icon: IconName; title: string; text: string }[] = [
+    { icon: "upload", title: "Bring your own artwork", text: "Upload heads, ears, tails or stickers as PNGs." },
+    { icon: "layers", title: "Drag, resize and layer", text: "Position every part right on the bubble." },
+    { icon: "code", title: "Export React code", text: "Copy a ready-to-paste component or save a design file." },
+  ];
+  return (
+    <section id="studio" className={styles.section}>
+      <div className={styles.container}>
+        <div className={styles.teaser}>
+          <div className={styles.teaserCopy}>
+            <span className={styles.eyebrow}>Bubble Studio</span>
+            <h2 className={styles.sectionTitle}>Design a bubble that's all yours</h2>
+            <p className={styles.sectionLead}>
+              A full editor in your browser. Start from a character or from scratch, then save
+              your designs or export them as code.
+            </p>
+            <ul className={styles.teaserList}>
+              {points.map((p) => (
+                <li key={p.title}>
+                  <span className={styles.teaserIcon}><Icon name={p.icon} /></span>
+                  <div>
+                    <p className={styles.teaserTitle}>{p.title}</p>
+                    <p className={styles.teaserText}>{p.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <button type="button" className={`${styles.btn} ${styles.btnPrimary} ${styles.btnLg}`} onClick={onOpen}>
+              Open Bubble Studio <Icon name="arrow" />
+            </button>
+          </div>
+
+          <button type="button" className={styles.mock} onClick={onOpen} aria-label="Open Bubble Studio">
+            <div className={styles.mockBar}>
+              <span className={styles.mockDots}><i /><i /><i /></span>
+              <span className={styles.mockTitle}>Bubble Studio / Sunny morning</span>
+              <span className={styles.mockSave}>Save</span>
+            </div>
+            <div className={styles.mockBody}>
+              <div className={styles.mockSide}>
+                <span className={styles.mockLabel}>Assets</span>
+                <div className={styles.mockAssets}>
+                  {TEASER_ASSETS.map((src) => (
+                    <span key={src}><img src={src} alt="" /></span>
+                  ))}
+                </div>
+                <span className={styles.mockLabel}>Layers</span>
+                <span className={`${styles.mockLayer} ${styles.mockLayerActive}`} />
+                <span className={styles.mockLayer} />
+                <span className={styles.mockLayer} />
+              </div>
+              <div className={styles.mockCanvas}>
+                <div className={styles.mockSelection}>
+                  <ChatBubble variant="sunny" animated={false}>good morning!</ChatBubble>
+                  <i className={styles.mockHandle} />
+                </div>
+                <span className={styles.mockCursor}><Icon name="cursor" /></span>
+              </div>
+              <div className={`${styles.mockSide} ${styles.mockRight}`}>
+                <span className={styles.mockLabel}>Fill</span>
+                <span className={styles.mockSwatch}><i style={{ background: "#ffce00" }} />#FFCE00</span>
+                <span className={styles.mockLabel}>Corner radius</span>
+                <span className={styles.mockSlider}><i /></span>
+                <span className={styles.mockLabel}>Padding</span>
+                <span className={styles.mockSlider}><i style={{ width: "40%" }} /></span>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Features() {
+  const items: { icon: IconName; title: string; text: string; color: string }[] = [
+    { icon: "sparkle", title: "9 characters", text: "Ready-made styles with real artwork.", color: "#ff5a36" },
+    { icon: "mirror", title: "Incoming & outgoing", text: "The side prop mirrors the layout.", color: "#7c5cff" },
+    { icon: "resize", title: "Fluid sizing", text: "Bubbles grow with your text.", color: "#1fa67a" },
+    { icon: "brush", title: "Custom styles", text: "Register your own looks at runtime.", color: "#e8a200" },
+  ];
+  return (
+    <div className={styles.features}>
+      {items.map((f) => (
+        <div key={f.title} className={styles.feature} style={{ "--feat": f.color } as CSSProperties}>
+          <span className={styles.featureIcon}><Icon name={f.icon} /></span>
+          <div>
+            <p className={styles.featureTitle}>{f.title}</p>
+            <p className={styles.featureText}>{f.text}</p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- Section */
+
+function Section(props: {
+  id: string;
+  eyebrow: string;
+  title: string;
+  lead: string;
+  tinted?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <section id={props.id} className={`${styles.section} ${props.tinted ? styles.sectionTinted : ""}`}>
+      <div className={styles.container}>
+        <header className={styles.sectionHead}>
+          <span className={styles.eyebrow}>{props.eyebrow}</span>
+          <h2 className={styles.sectionTitle}>{props.title}</h2>
+          <p className={styles.sectionLead}>{props.lead}</p>
+        </header>
+        {props.children}
+      </div>
+    </section>
+  );
+}
+
+/* ---------------------------------------------------------- Playground */
+
+function Playground({ character, onCharacter }: { character: string; onCharacter: (id: string) => void }) {
+  const [message, setMessage] = useState<string>(LENGTHS.medium);
+  const [side, setSide] = useState<BubbleSide>("incoming");
+  const [dark, setDark] = useState(false);
+  const [meadow, setMeadow] = useState(() => hasBubbleStyle("meadow"));
+
+  const options = useMemo(
+    () => [...CHARACTERS.map((c) => ({ id: c.id, name: c.name })), ...(meadow ? [{ id: "meadow", name: "Meadow" }] : [])],
+    [meadow],
+  );
+
+  const registerMeadow = () => {
+    if (!hasBubbleStyle("meadow")) {
+      registerBubbleStyle({
+        id: "meadow",
+        name: "Meadow",
+        shape: "default",
+        animated: true,
+        bubble: {
+          background: "linear-gradient(135deg, #dff5c8, #b7e4a4)",
+          color: "#24331f",
+          borderRadius: "22px 10px 22px 10px",
+          padding: "14px 18px",
+          maxWidth: 260,
+        },
+        decorations: [],
+      });
+    }
+    setMeadow(true);
+    onCharacter("meadow");
+  };
+
+  const code = `<ChatBubble variant="${character}"${side === "outgoing" ? ` side="outgoing"` : ""}>
+  ${message || "…"}
+</ChatBubble>`;
+
+  const lengthKey = (Object.keys(LENGTHS) as (keyof typeof LENGTHS)[]).find((k) => LENGTHS[k] === message);
+
+  return (
+    <div className={styles.playground}>
+      <div className={styles.controls}>
+        <div className={styles.field}>
+          <span className={styles.label}>Character</span>
+          <div className={styles.chipGroup} role="radiogroup" aria-label="Character">
+            {options.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                role="radio"
+                aria-checked={character === o.id}
+                className={`${styles.choice} ${character === o.id ? styles.choiceActive : ""}`}
+                onClick={() => onCharacter(o.id)}
+              >
+                {o.name}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label} htmlFor="pg-message">Message</label>
+          <textarea
+            id="pg-message"
+            className={styles.input}
+            rows={3}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+          />
+          <Segmented
+            label="Length"
+            value={lengthKey ?? ""}
+            options={[
+              { value: "short", label: "Short" },
+              { value: "medium", label: "Medium" },
+              { value: "long", label: "Long" },
+            ]}
+            onChange={(v) => setMessage(LENGTHS[v as keyof typeof LENGTHS])}
+          />
+        </div>
+
+        <div className={styles.fieldRow}>
+          <div className={styles.field}>
+            <span className={styles.label}>Side</span>
+            <Segmented
+              label="Side"
+              value={side}
+              options={[
+                { value: "incoming", label: "Incoming" },
+                { value: "outgoing", label: "Outgoing" },
+              ]}
+              onChange={(v) => setSide(v as BubbleSide)}
+            />
+          </div>
+          <div className={styles.field}>
+            <span className={styles.label}>Background</span>
+            <Segmented
+              label="Background"
+              value={dark ? "dark" : "light"}
+              options={[
+                { value: "light", label: "Light" },
+                { value: "dark", label: "Dark" },
+              ]}
+              onChange={(v) => setDark(v === "dark")}
+            />
+          </div>
+        </div>
+
+        <div className={styles.customNote}>
+          <div>
+            <p className={styles.customTitle}>Bring your own style</p>
+            <p className={styles.customText}>
+              <code>registerBubbleStyle()</code> adds new looks at runtime.
+            </p>
+          </div>
+          <button type="button" className={`${styles.btn} ${styles.btnSoft}`} onClick={registerMeadow} disabled={meadow && character === "meadow"}>
+            {meadow ? "Use “Meadow”" : "Register “Meadow”"}
+          </button>
+        </div>
+      </div>
+
+      <div className={styles.previewCol}>
+        <div className={`${styles.previewStage} ${dark ? styles.previewStageDark : ""}`}>
+          <div className={side === "outgoing" ? styles.rowOut : styles.rowIn}>
+            <ChatBubble key={`${character}-${side}`} variant={character} side={side}>
+              {message || " "}
+            </ChatBubble>
+          </div>
+        </div>
+        <CodeBlock code={code} />
+      </div>
+    </div>
+  );
+}
+
+function Segmented(props: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className={styles.segmented} role="radiogroup" aria-label={props.label}>
+      {props.options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          role="radio"
+          aria-checked={props.value === o.value}
+          className={`${styles.segment} ${props.value === o.value ? styles.segmentActive : ""}`}
+          onClick={() => props.onChange(o.value)}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* --------------------------------------------------------- Get started */
+
+function GetStarted() {
+  const steps = [
+    { title: "Install the package", code: INSTALL },
+    {
+      title: "Import the component and styles",
+      code: `import { ChatBubble } from "expressive-chat-bubbles";
+import "expressive-chat-bubbles/style.css";`,
+    },
+    {
+      title: "Render a bubble",
+      code: `<ChatBubble variant="chombe">Hello!</ChatBubble>
+<ChatBubble variant="pox" side="outgoing">Hey you!</ChatBubble>`,
+    },
+  ];
+  const api = [
+    { name: "<ChatBubble />", text: "Renders a message. Choose a look with variant and alignment with side." },
+    { name: "<BubbleStylePicker />", text: "A ready-made style picker for settings screens." },
+    { name: "registerBubbleStyle()", text: "Add your own styles, then use them like any built-in." },
+  ];
+  return (
+    <div className={styles.startGrid}>
+      <ol className={styles.steps}>
+        {steps.map((s, i) => (
+          <li key={s.title} className={styles.step}>
+            <span className={styles.stepNum}>{i + 1}</span>
+            <div className={styles.stepBody}>
+              <p className={styles.stepTitle}>{s.title}</p>
+              <CodeBlock code={s.code} />
+            </div>
+          </li>
+        ))}
+      </ol>
+      <aside className={styles.apiCard}>
+        <p className={styles.apiHeading}>What's inside</p>
+        <ul className={styles.apiList}>
+          {api.map((a) => (
+            <li key={a.name}>
+              <code className={styles.apiName}>{a.name}</code>
+              <p className={styles.apiText}>{a.text}</p>
+            </li>
+          ))}
+        </ul>
+        <p className={styles.apiNote}>Works with React 18 and later. Fully typed with TypeScript.</p>
+      </aside>
+    </div>
+  );
+}
+
+/* ------------------------------------------------------------- Helpers */
+
+function useCopy(): [boolean, (text: string) => void] {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  const copy = (text: string) => {
+    void navigator.clipboard?.writeText(text).then(() => setCopied(true), () => {});
+  };
+  return [copied, copy];
+}
+
+function CopyLine({ text }: { text: string }) {
+  const [copied, copy] = useCopy();
+  return (
+    <button type="button" className={styles.copyLine} onClick={() => copy(text)} aria-label="Copy install command">
+      <span className={styles.prompt}>$</span>
+      <code>{text}</code>
+      <span className={styles.copyIcon}><Icon name={copied ? "check" : "copy"} /></span>
+    </button>
+  );
+}
+
+function CodeBlock({ code }: { code: string }) {
+  const [copied, copy] = useCopy();
+  return (
+    <div className={styles.code}>
+      <pre>{code}</pre>
+      <button type="button" className={styles.codeCopy} onClick={() => copy(code)} aria-label="Copy code">
+        <Icon name={copied ? "check" : "copy"} />
+        <span>{copied ? "Copied" : "Copy"}</span>
+      </button>
+    </div>
+  );
+}
+
+function LogoMark() {
+  return (
+    <svg className={styles.logoMark} viewBox="0 0 32 32" aria-hidden="true">
+      <path d="M6 4h20a5 5 0 0 1 5 5v10a5 5 0 0 1-5 5H14l-6 5v-5H6a5 5 0 0 1-5-5V9a5 5 0 0 1 5-5z" fill="currentColor" />
+      <circle cx="11.5" cy="14" r="2" fill="#fff" />
+      <circle cx="20.5" cy="14" r="2" fill="#fff" />
+      <path d="M13 18.5c1.6 1.4 4.4 1.4 6 0" stroke="#fff" strokeWidth="1.8" strokeLinecap="round" fill="none" />
+    </svg>
+  );
+}
+
+type IconName = "menu" | "close" | "arrow" | "copy" | "check" | "send" | "sparkle" | "mirror" | "resize" | "brush" | "upload" | "layers" | "code" | "cursor";
+
+function Icon({ name }: { name: IconName }) {
+  const paths: Record<IconName, ReactNode> = {
+    menu: <path d="M4 7h16M4 12h16M4 17h16" />,
+    close: <path d="M6 6l12 12M18 6L6 18" />,
+    arrow: <path d="M5 12h14M13 6l6 6-6 6" />,
+    copy: (
+      <>
+        <rect x="9" y="9" width="11" height="11" rx="2.5" />
+        <path d="M5 15V6.5A2.5 2.5 0 0 1 7.5 4H15" />
+      </>
+    ),
+    check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
+    send: <path d="M4 12l16-8-6 16-2.5-6.5z" />,
+    sparkle: <path d="M12 3l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" />,
+    mirror: <path d="M12 3v18M8 7l-4 5 4 5M16 7l4 5-4 5" />,
+    resize: <path d="M4 9V4h5M20 15v5h-5M4 4l7 7M20 20l-7-7" />,
+    brush: <path d="M14 4l6 6-8.5 8.5a3 3 0 0 1-2 .9H5v-4.4a3 3 0 0 1 .9-2.1z" />,
+    upload: <path d="M12 16V4M7 9l5-5 5 5M4 16v2.5A1.5 1.5 0 0 0 5.5 20h13a1.5 1.5 0 0 0 1.5-1.5V16" />,
+    layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
+    code: <path d="M9 8l-5 4 5 4M15 8l5 4-5 4" />,
+    cursor: <path d="M5 3l14 7-6 2-2 6z" fill="currentColor" />,
+  };
+  return (
+    <svg className={styles.icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {paths[name]}
+    </svg>
   );
 }
