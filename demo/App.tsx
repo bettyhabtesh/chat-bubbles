@@ -1,14 +1,12 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import {
   ChatBubble,
   BubbleStylePicker,
   registerBubbleStyle,
   listBubbleStyles,
-  type BubbleDecoration,
 } from "expressive-chat-bubbles";
 import styles from "./App.module.css";
-import chickFace from "../src/assets/chick-face.png";
-import foxNose from "../src/assets/fox-nose.png";
+import { BubbleStudio } from "./BubbleStudio";
 
 const BUILT_IN_IDS = [
   "chombe",
@@ -48,59 +46,7 @@ const SAMPLE_MESSAGES: Record<string, string> = {
 
 export function App() {
   const [selected, setSelected] = useState("chombe");
-  const [message, setMessage] = useState("Custom bubble playground");
-  const [background, setBackground] = useState("#fff0c2");
-  const [textColor, setTextColor] = useState("#352817");
-  const [borderRadius, setBorderRadius] = useState("24px");
-  const [side, setSide] = useState<"incoming" | "outgoing">("incoming");
-  const [decoX, setDecoX] = useState(8);
-  const [decoY, setDecoY] = useState(-18);
-  const [decoWidth, setDecoWidth] = useState(56);
-  const [copied, setCopied] = useState(false);
   const [registered, setRegistered] = useState(false);
-
-  const customDecorations: BubbleDecoration[] = useMemo(
-    () => [
-      {
-        src: chickFace,
-        alt: "",
-        anchor: "top-right" as const,
-        x: decoX,
-        y: decoY,
-        width: decoWidth,
-        zIndex: 4,
-      },
-      {
-        src: foxNose,
-        alt: "",
-        anchor: "bottom-left" as const,
-        x: 4,
-        y: -6,
-        width: 18,
-        zIndex: 3,
-      },
-    ],
-    [decoX, decoY, decoWidth],
-  );
-
-  const exampleCode = `<ChatBubble
-  background="${background}"
-  textColor="${textColor}"
-  borderRadius="${borderRadius}"
-  side="${side}"
-  decorations={[
-    { src: "/chick-face.png", anchor: "top-right", x: ${decoX}, y: ${decoY}, width: ${decoWidth} },
-    { src: "/fox-nose.png", anchor: "bottom-left", x: 4, y: -6, width: 18 }
-  ]}
->
-  ${message}
-</ChatBubble>`;
-
-  const copyExample = async () => {
-    await navigator.clipboard.writeText(exampleCode);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1600);
-  };
 
   const registerCustom = () => {
     registerBubbleStyle({
@@ -115,17 +61,7 @@ export function App() {
         padding: "14px 18px",
         maxWidth: 260,
       },
-      decorations: [
-        {
-          src: chickFace,
-          alt: "",
-          anchor: "top-left",
-          x: -8,
-          y: -28,
-          width: 64,
-          zIndex: 4,
-        },
-      ],
+      decorations: [],
     });
     setRegistered(true);
     setSelected("meadow");
@@ -283,112 +219,12 @@ export function App() {
       </section>
 
       <section className={styles.section}>
-        <h2 className={styles.sectionTitle}>Custom bubble playground</h2>
+        <h2 className={styles.sectionTitle}>Bubble Studio</h2>
         <p className={styles.sectionLead}>
-          Colors, shape radius, side, and multiple decorations — no built-in theme required.
+          Create your own expressive bubble. Upload character parts, drag them into place,
+          customize the style, then save or export your design.
         </p>
-        <div className={styles.playground}>
-          <div className={styles.controls}>
-            <div className={styles.field}>
-              <label htmlFor="msg">Message</label>
-              <textarea
-                id="msg"
-                rows={3}
-                value={message}
-                onChange={(e) => setMessage(e.target.value)}
-              />
-            </div>
-            <div className={styles.row}>
-              <div className={styles.field}>
-                <label htmlFor="bg">Background</label>
-                <input
-                  id="bg"
-                  type="color"
-                  value={background.startsWith("#") && background.length === 7 ? background : "#fff0c2"}
-                  onChange={(e) => setBackground(e.target.value)}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="fg">Text color</label>
-                <input
-                  id="fg"
-                  type="color"
-                  value={textColor}
-                  onChange={(e) => setTextColor(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className={styles.row}>
-              <div className={styles.field}>
-                <label htmlFor="radius">Border radius</label>
-                <input
-                  id="radius"
-                  value={borderRadius}
-                  onChange={(e) => setBorderRadius(e.target.value)}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="side">Side</label>
-                <select
-                  id="side"
-                  value={side}
-                  onChange={(e) => setSide(e.target.value as "incoming" | "outgoing")}
-                >
-                  <option value="incoming">incoming</option>
-                  <option value="outgoing">outgoing</option>
-                </select>
-              </div>
-            </div>
-            <div className={styles.row}>
-              <div className={styles.field}>
-                <label htmlFor="dx">Decoration X</label>
-                <input
-                  id="dx"
-                  type="number"
-                  value={decoX}
-                  onChange={(e) => setDecoX(Number(e.target.value))}
-                />
-              </div>
-              <div className={styles.field}>
-                <label htmlFor="dy">Decoration Y</label>
-                <input
-                  id="dy"
-                  type="number"
-                  value={decoY}
-                  onChange={(e) => setDecoY(Number(e.target.value))}
-                />
-              </div>
-            </div>
-            <div className={styles.field}>
-              <label htmlFor="dw">Primary decoration width</label>
-              <input
-                id="dw"
-                type="number"
-                value={decoWidth}
-                onChange={(e) => setDecoWidth(Number(e.target.value))}
-              />
-            </div>
-            <div className={styles.copyRow}>
-              <button type="button" className={styles.button} onClick={copyExample}>
-                {copied ? "Copied!" : "Copy React example"}
-              </button>
-            </div>
-            <pre className={styles.codeBlock}>{exampleCode}</pre>
-          </div>
-          <div className={styles.previewPane}>
-            <ChatBubble
-              background={background}
-              textColor={textColor}
-              borderRadius={borderRadius}
-              side={side}
-              decorations={customDecorations}
-              maxWidth={280}
-              padding="18px 22px"
-            >
-              {message || <em>Type a message…</em>}
-            </ChatBubble>
-          </div>
-        </div>
+        <BubbleStudio />
       </section>
 
       <section className={styles.section}>
