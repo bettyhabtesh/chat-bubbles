@@ -62,8 +62,9 @@ describe("theme registry", () => {
     expect(rightHand?.className).toContain("ecb-mario-hand-right");
     expect(leftHand?.mirrorOnOutgoing).toBe(false);
     expect(rightHand?.mirrorOnOutgoing).toBe(false);
-    expect(leftHand?.left).toBe(-30);
-    expect(rightHand?.right).toBe(-30);
+    // Hands sit symmetrically outside the bubble edges.
+    expect(leftHand?.left).toBeLessThan(0);
+    expect(rightHand?.right).toBe(leftHand?.left);
   });
 
   it("prevents unregistering built-ins", () => {

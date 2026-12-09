@@ -124,7 +124,7 @@ export function defaultDesign(): StudioDesign {
     message: "Design your own bubble ✨",
     side: "incoming",
     previewMode: "canvas",
-    chatBackground: "#2a2a2a",
+    chatBackground: "#fcfbf9",
     shape: "default",
     bubble: {
       background: "#fff0c2",

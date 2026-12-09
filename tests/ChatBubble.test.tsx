@@ -49,32 +49,35 @@ describe("ChatBubble built-in variants", () => {
     expect(screen.getByText(/without covering the character/)).toBeInTheDocument();
   });
 
-  it.each(["drama-queen", "mimi-shy", "glam-diva"])(
-    "applies a distinctive gradient surface for %s",
+  // Gradients, rims and glows for these characters live in their shape CSS
+  // modules (src/styles/shapes/*.module.css); the themes only set the base
+  // surface, plus a gradient/border where a character still needs one.
+  it.each(["drama-queen", "mimi-shy", "glam-diva", "fro", "mario"])(
+    "passes the theme surface through to CSS variables for %s",
     (id) => {
       const style = getBubbleStyle(id)!;
-      expect(style.bubble.backgroundImage).toContain("gradient");
+      expect(style.bubble.background).toBeTruthy();
       expect(style.bubble.color).toBeTruthy();
-      expect(style.bubble.borderWidth).toBe("3px");
-      expect(style.bubble.boxShadow).toContain("0 0 0 3px");
 
       const { container } = render(<ChatBubble variant={id}>Styled</ChatBubble>);
       const root = container.firstElementChild as HTMLElement;
-      expect(root.style.getPropertyValue("--ecb-bg-image")).toContain("gradient");
-      expect(root.style.getPropertyValue("--ecb-border-width")).toBe("3px");
+      expect(root.dataset.ecbShape).toBe(id);
+      expect(root.style.getPropertyValue("--ecb-bg")).toBe(style.bubble.background);
+      if (style.bubble.backgroundImage) {
+        expect(root.style.getPropertyValue("--ecb-bg-image")).toBe(style.bubble.backgroundImage);
+      }
+      if (style.bubble.borderWidth != null) {
+        expect(root.style.getPropertyValue("--ecb-border-width")).toBe(
+          String(style.bubble.borderWidth),
+        );
+      }
     },
   );
 
-  it.each(["fro", "mario"])("applies a soft bordered surface for %s", (id) => {
-    const style = getBubbleStyle(id)!;
-    expect(style.bubble.backgroundImage).toContain("gradient");
-    expect(style.bubble.color).toBeTruthy();
-    expect(style.bubble.borderWidth).toBe("2px");
-
-    const { container } = render(<ChatBubble variant={id}>Styled</ChatBubble>);
-    const root = container.firstElementChild as HTMLElement;
-    expect(root.style.getPropertyValue("--ecb-bg-image")).toContain("gradient");
-    expect(root.style.getPropertyValue("--ecb-border-width")).toBe("2px");
+  it("keeps Mimi Shy's gradient and Fro's soft border", () => {
+    expect(getBubbleStyle("mimi-shy")!.bubble.backgroundImage).toContain("gradient");
+    expect(getBubbleStyle("mimi-shy")!.bubble.borderWidth).toBe("3px");
+    expect(getBubbleStyle("fro")!.bubble.borderWidth).toBe("2px");
   });
 
   it("renders custom React children", () => {

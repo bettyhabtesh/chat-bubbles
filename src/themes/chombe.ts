@@ -8,6 +8,8 @@ import pigTail from "../assets/pig-tail.png";
  * Chombe — playful pig silhouette.
  * Snout is the primary silhouette (higher minimum); ear tracks it;
  * eye and tail are details that scale more aggressively on small bubbles.
+ * The pig keeps facing left on outgoing messages, toward the conversation,
+ * instead of being mirrored to face the screen edge.
  */
 export const chombeStyle: BubbleStyle = {
   id: "chombe",
@@ -36,6 +38,8 @@ export const chombeStyle: BubbleStyle = {
       sizeMin: 10,
       sizeMax: 22,
       zIndex: 3,
+      mirrorOnOutgoing: false,
+      flipOnOutgoing: false,
     },
     {
       src: pigEar,
@@ -47,6 +51,8 @@ export const chombeStyle: BubbleStyle = {
       sizeMin: 14,
       sizeMax: 30,
       zIndex: -1,
+      mirrorOnOutgoing: false,
+      flipOnOutgoing: false,
     },
     {
       src: pigEye,
@@ -59,6 +65,8 @@ export const chombeStyle: BubbleStyle = {
       sizeMin: 5,
       sizeMax: 8,
       zIndex: 4,
+      mirrorOnOutgoing: false,
+      flipOnOutgoing: false,
     },
     {
       src: pigTail,
@@ -70,6 +78,8 @@ export const chombeStyle: BubbleStyle = {
       sizeMin: 14,
       sizeMax: 30,
       zIndex: -1,
+      mirrorOnOutgoing: false,
+      flipOnOutgoing: false,
     },
   ],
 };
