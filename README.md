@@ -17,6 +17,11 @@ Expressive, character-based chat bubble components for React.
 - **TypeScript-first** package with exported types.
 - **Accessible by default**: real DOM text, decorative images hidden from assistive tech, reduced-motion support.
 
+## Live demo
+
+- **Demo / preview:** https://chat-bubbles-five.vercel.app/ (see the built-in styles and how they work)
+- **Bubble Studio:** https://chat-bubbles-five.vercel.app/#/studio (design and customize bubbles visually)
+
 ## Built-in styles
 
 | ID | Name | Character / vibe | Notes |
@@ -399,6 +404,8 @@ export function StyleSettings() {
 ## Demo Bubble Studio (local playground)
 
 The demo app includes a **Bubble Studio** (`demo/`) for visually creating custom bubbles on top of the existing `ChatBubble` API.
+
+Try it online: https://chat-bubbles-five.vercel.app/#/studio (main demo: https://chat-bubbles-five.vercel.app/)
 
 It lets you:
 - Upload your own images (PNG/JPG/JPEG/WebP), including transparent character parts (heads, hands, ears, tails, stickers, etc.)
