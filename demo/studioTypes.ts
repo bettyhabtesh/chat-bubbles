@@ -20,6 +20,10 @@ export interface StudioDecoration extends BubbleDecoration {
   id: string;
   name: string;
   assetId?: string;
+  /** Editor convenience: keep aspect ratio when resizing in studio. */
+  lockAspectRatio?: boolean;
+  /** Natural image aspect ratio (width / height) when known. */
+  naturalAspect?: number;
 }
 
 export interface StudioDesign {

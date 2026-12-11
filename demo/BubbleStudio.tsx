@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as RP, type ReactNode } from "react";
 import { ChatBubble, getBubbleStyle, BUILT_IN_STYLE_IDS } from "expressive-chat-bubbles";
 import type { StudioAsset, StudioDecoration, StudioDesign, SavedDesignRecord } from "./studioTypes";
-import { clamp, cloneDesign, defaultDesign, downloadBlob, fileToDataUrl, loadImageSize, makeReactExample, toDecoration, uid } from "./studioUtils";
+import { clamp, cloneDesign, defaultDesign, downloadBlob, fileToDataUrl, getDecorationAnchor, loadImageSize, makeReactExample, normalizeStudioDecoration, normalizeStudioDesign, offsetsForAnchorPosition, resolveStudioDecorationRect, toDecoration, uid } from "./studioUtils";
 import { deleteAsset, getAllAssets, loadSavedDesigns, persistSavedDesigns, saveAsset, toSavedRecord, upsertSavedDesign } from "./studioStorage";
 import styles from "./BubbleStudio.module.css";
 
@@ -19,8 +19,9 @@ const BUILTIN_ASSETS: StudioAsset[] = [
 ];
 
 type DragState =
-  | { kind: "move"; id: string; startX: number; startY: number; originLeft: number; originTop: number }
-  | { kind: "resize"; id: string; startX: number; startY: number; originW: number; originH: number; originLeft: number; originTop: number };
+  | { kind: "move"; id: string; startX: number; startY: number; originX: number; originY: number }
+  | { kind: "resize"; id: string; startX: number; startY: number; originW: number; originH: number; originAspect: number }
+  | { kind: "rotate"; id: string; startAngle: number; originRotate: number; centerX: number; centerY: number };
 
 function num(v: unknown, fallback: number): number {
   return typeof v === "number" && Number.isFinite(v) ? v : fallback;
@@ -62,7 +63,7 @@ function icon(name: string): ReactNode {
 }
 
 export function BubbleStudio({ onExit }: { onExit?: () => void }) {
-  const [design, setDesign] = useState<StudioDesign>(() => defaultDesign());
+  const [design, setDesign] = useState<StudioDesign>(() => normalizeStudioDesign(defaultDesign()));
   const [assets, setAssets] = useState<StudioAsset[]>(BUILTIN_ASSETS);
   const [saved, setSaved] = useState<SavedDesignRecord[]>(() => loadSavedDesigns());
   const [zoom, setZoom] = useState(1);
@@ -157,20 +158,25 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
   function selectDecoration(id: string) { setDesign((d) => ({ ...d, selected: { kind: "decoration", id } })); }
 
   function addDecorationFromAsset(asset: StudioAsset) {
-    // place near top-left of bubble with sensible size
-    const baseW = asset.width && asset.height ? Math.min(90, Math.max(40, asset.width * 0.35)) : 72;
+    const baseW = asset.width && asset.height ? Math.min(96, Math.max(44, asset.width * 0.35)) : 72;
+    const aspect = asset.width && asset.height && asset.height > 0 ? asset.width / asset.height : 1;
     const deco: StudioDecoration = {
       id: uid("deco"),
       assetId: asset.id,
       name: asset.name.replace(/\.[^.]+$/, ""),
       src: asset.src,
       alt: "",
-      left: 10 + (design.decorations.length % 5) * 14,
-      top: -18 - (design.decorations.length % 3) * 8,
+      anchor: "top-left",
+      x: 8 + (design.decorations.length % 4) * 10,
+      y: 8 + (design.decorations.length % 3) * 8,
       width: Math.round(baseW),
+      height: Math.round(baseW / aspect),
       rotate: 0,
       opacity: 1,
       zIndex: 4 + design.decorations.length,
+      lockAspectRatio: true,
+      naturalAspect: aspect,
+      padding: 0,
     };
     commit({ ...design, decorations: [...design.decorations, deco], selected: { kind: "decoration", id: deco.id } });
   }
@@ -178,6 +184,28 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
   function removeDecoration(id: string) {
     const next = design.decorations.filter((d) => d.id !== id);
     commit({ ...design, decorations: next, selected: { kind: "bubble" } });
+  }
+
+  function setDecorationAnchor(id: string, anchor: StudioDecoration["anchor"]) {
+    const d0 = design.decorations.find((x) => x.id === id);
+    if (!d0) return;
+    const nd = normalizeStudioDecoration(d0);
+    const rect = resolveStudioDecorationRect(nd, surfaceSize.w, surfaceSize.h);
+    const pads = {
+      top: typeof nd.paddingTop === "number" ? nd.paddingTop : (typeof nd.padding === "number" ? nd.padding : 0),
+      right: typeof nd.paddingRight === "number" ? nd.paddingRight : (typeof nd.padding === "number" ? nd.padding : 0),
+      bottom: typeof nd.paddingBottom === "number" ? nd.paddingBottom : (typeof nd.padding === "number" ? nd.padding : 0),
+      left: typeof nd.paddingLeft === "number" ? nd.paddingLeft : (typeof nd.padding === "number" ? nd.padding : 0),
+    };
+    const offs = offsetsForAnchorPosition(anchor as any, rect.left, rect.top, rect.width, rect.height, surfaceSize.w, surfaceSize.h, pads);
+    updateDecoration(id, { anchor, x: offs.x, y: offs.y, offsetX: 0, offsetY: 0, left: undefined, top: undefined, right: undefined, bottom: undefined });
+  }
+
+  function nudgeDecoration(id: string, dx: number, dy: number) {
+    const d = design.decorations.find((x) => x.id === id);
+    if (!d) return;
+    const nd = normalizeStudioDecoration(d);
+    updateDecoration(id, { x: Math.round(num(nd.x, 0) + dx), y: Math.round(num(nd.y, 0) + dy), anchor: nd.anchor, left: undefined, top: undefined, right: undefined, bottom: undefined });
   }
 
   function moveLayer(id: string, dir: -1 | 1) {
@@ -246,38 +274,121 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
     e.stopPropagation();
     e.preventDefault();
     selectDecoration(id);
-    const d = design.decorations.find((x) => x.id === id);
-    if (!d) return;
-    const originLeft = num(d.left, 0);
-    const originTop = num(d.top, 0);
-    const originW = num(d.width, 72);
-    const originH = num(d.height, originW);
+    const d0 = design.decorations.find((x) => x.id === id);
+    if (!d0) return;
+    const d = normalizeStudioDecoration(d0);
+    const rect = resolveStudioDecorationRect(d, surfaceSize.w, surfaceSize.h);
+    const originW = rect.width;
+    const originH = rect.height;
     (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
     setDrag(kind === "move"
-      ? { kind: "move", id, startX: e.clientX, startY: e.clientY, originLeft, originTop }
-      : { kind: "resize", id, startX: e.clientX, startY: e.clientY, originW, originH, originLeft, originTop });
+      ? { kind: "move", id, startX: e.clientX, startY: e.clientY, originX: num(d.x, 0), originY: num(d.y, 0) }
+      : { kind: "resize", id, startX: e.clientX, startY: e.clientY, originW, originH, originAspect: originW / Math.max(1, originH) });
+  }
+
+  function onRotatePointerDown(e: RP<HTMLDivElement>, id: string) {
+    e.stopPropagation();
+    e.preventDefault();
+    selectDecoration(id);
+    const d0 = design.decorations.find((x) => x.id === id);
+    if (!d0) return;
+    const d = normalizeStudioDecoration(d0);
+    const rect = resolveStudioDecorationRect(d, surfaceSize.w, surfaceSize.h);
+    // center in stage coordinates
+    const stage = surfaceRef.current?.getBoundingClientRect();
+    const centerX = (stage?.left ?? 0) + (rect.left + rect.width / 2) * zoom;
+    const centerY = (stage?.top ?? 0) + (rect.top + rect.height / 2) * zoom;
+    const startAngle = Math.atan2(e.clientY - centerY, e.clientX - centerX) * (180 / Math.PI);
+    (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId);
+    beginDragSnapshot();
+    setDrag({ kind: "rotate", id, startAngle, originRotate: num(d.rotate, 0), centerX, centerY });
   }
 
   function onStagePointerMove(e: RP<HTMLDivElement>) {
     if (!drag) return;
+
+    if (drag.kind === "rotate") {
+      const angle = Math.atan2(e.clientY - drag.centerY, e.clientX - drag.centerX) * (180 / Math.PI);
+      const next = Math.round(drag.originRotate + (angle - drag.startAngle));
+      setDesign((dsgn) => ({
+        ...dsgn,
+        decorations: dsgn.decorations.map((x) => x.id === drag.id ? { ...x, rotate: ((next + 540) % 360) - 180 } : x),
+      }));
+      return;
+    }
+
     const dx = (e.clientX - drag.startX) / zoom;
     const dy = (e.clientY - drag.startY) / zoom;
+
     if (drag.kind === "move") {
-      const left = clamp(drag.originLeft + dx, -180, surfaceSize.w + 120);
-      const top = clamp(drag.originTop + dy, -180, surfaceSize.h + 120);
-      setDesign((d) => ({ ...d, decorations: d.decorations.map((x) => x.id === drag.id ? { ...x, left, top, anchor: undefined, x: undefined, y: undefined, right: undefined, bottom: undefined } : x) }));
-    } else {
-      const w = clamp(drag.originW + dx, 18, 260);
-      const h = clamp(drag.originH + dy, 18, 260);
-      setDesign((d) => ({ ...d, decorations: d.decorations.map((x) => x.id === drag.id ? { ...x, width: Math.round(w), height: Math.round(h) } : x) }));
+      const targetId = drag.id;
+      const originX = drag.originX;
+      const originY = drag.originY;
+      setDesign((dsgn) => ({
+        ...dsgn,
+        decorations: dsgn.decorations.map((x) => {
+          if (x.id !== targetId) return x;
+          const nd = normalizeStudioDecoration(x);
+          // Anchor stays fixed (responsive). Drag adjusts offsets.
+          const nextX = clamp(originX + dx, -500, 500);
+          const nextY = clamp(originY + dy, -500, 500);
+          return { ...nd, x: Math.round(nextX), y: Math.round(nextY) };
+        }),
+      }));
+      return;
     }
+
+    const targetId = drag.id;
+    const originW = drag.originW;
+    const originH = drag.originH;
+    const originAspect = drag.originAspect;
+    setDesign((dsgn) => ({
+      ...dsgn,
+      decorations: dsgn.decorations.map((x) => {
+        if (x.id !== targetId) return x;
+        const nd = normalizeStudioDecoration(x);
+        const lock = nd.lockAspectRatio !== false;
+        let w = clamp(originW + dx, 18, 420);
+        let h = lock ? clamp(w / Math.max(0.1, originAspect), 18, 420) : clamp(originH + dy, 18, 420);
+        if (lock) w = clamp(h * originAspect, 18, 420);
+        return { ...nd, width: Math.round(w), height: Math.round(h) };
+      }),
+    }));
   }
 
   function onStagePointerUp(e: RP<HTMLDivElement>) {
     if (!drag) return;
+    const finished = drag;
     (e.currentTarget as HTMLElement).releasePointerCapture?.(e.pointerId);
     setDrag(null);
-    setDesign((d) => ({ ...d, updatedAt: Date.now() }));
+    // After dragging, snap anchor to the nearest 3x3 zone while preserving visual position.
+    if (finished.kind === "move") {
+      setDesign((dsgn) => {
+        const d0 = dsgn.decorations.find((x) => x.id === finished.id);
+        if (!d0) return { ...dsgn, updatedAt: Date.now() };
+        const nd = normalizeStudioDecoration(d0);
+        const rect = resolveStudioDecorationRect(nd, dsgn.bubble.maxWidth ? Number(dsgn.bubble.maxWidth) : surfaceSize.w, surfaceSize.h);
+        // use actual measured surface size
+        const sw = surfaceSize.w;
+        const sh = surfaceSize.h;
+        const realRect = resolveStudioDecorationRect(nd, sw, sh);
+        const anchor = anchorFromRect(realRect.left, realRect.top, realRect.width, realRect.height, sw, sh);
+        const pads = {
+          top: typeof nd.paddingTop === "number" ? nd.paddingTop : (typeof nd.padding === "number" ? nd.padding : 0),
+          right: typeof nd.paddingRight === "number" ? nd.paddingRight : (typeof nd.padding === "number" ? nd.padding : 0),
+          bottom: typeof nd.paddingBottom === "number" ? nd.paddingBottom : (typeof nd.padding === "number" ? nd.padding : 0),
+          left: typeof nd.paddingLeft === "number" ? nd.paddingLeft : (typeof nd.padding === "number" ? nd.padding : 0),
+        };
+        const offs = offsetsForAnchorPosition(anchor, realRect.left, realRect.top, realRect.width, realRect.height, sw, sh, pads);
+        return {
+          ...dsgn,
+          updatedAt: Date.now(),
+          decorations: dsgn.decorations.map((x) => x.id === finished.id ? { ...normalizeStudioDecoration(x), anchor, x: offs.x, y: offs.y } : x),
+        };
+      });
+    } else {
+      setDesign((d) => ({ ...d, updatedAt: Date.now() }));
+    }
   }
 
   function beginDragSnapshot() {
@@ -287,6 +398,10 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
   function onDecoPointerDownWrap(e: RP<HTMLDivElement>, id: string, kind: "move" | "resize") {
     beginDragSnapshot();
     onDecoPointerDown(e, id, kind);
+  }
+
+  function onRotatePointerDownWrap(e: RP<HTMLDivElement>, id: string) {
+    onRotatePointerDown(e, id);
   }
 
   function undo() {
@@ -339,7 +454,7 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
   }
   function loadSaved(record: SavedDesignRecord) {
     setHistory([]); setFuture([]);
-    setDesign({ ...cloneDesign(record.design), selected: { kind: "bubble" } });
+    setDesign(normalizeStudioDesign({ ...cloneDesign(record.design), selected: { kind: "bubble" } } as StudioDesign));
     setNotice(`Loaded "${record.name}".`);
   }
   function deleteSaved(id: string) {
@@ -390,7 +505,7 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
         });
       }
       setHistory([]); setFuture([]);
-      setDesign({ ...defaultDesign(), ...parsed.design, id: uid("design"), selected: { kind: "bubble" } });
+      setDesign(normalizeStudioDesign({ ...defaultDesign(), ...parsed.design, id: uid("design"), selected: { kind: "bubble" } } as StudioDesign));
       setNotice("Design imported.");
     } catch {
       setNotice("Could not import that design file.");
@@ -408,32 +523,48 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
     window.setTimeout(() => setCopied(false), 1600);
   }
 
+  function anchorFromRect(left: number, top: number, w: number, h: number, surfaceW: number, surfaceH: number) {
+    const cx = left + w / 2;
+    const cy = top + h / 2;
+    const col = cx < surfaceW / 3 ? "left" : cx > (surfaceW * 2) / 3 ? "right" : "center";
+    const row = cy < surfaceH / 3 ? "top" : cy > (surfaceH * 2) / 3 ? "bottom" : "middle";
+    if (row === "top" && col === "left") return "top-left" as const;
+    if (row === "top" && col === "center") return "top" as const;
+    if (row === "top" && col === "right") return "top-right" as const;
+    if (row === "middle" && col === "left") return "left" as const;
+    if (row === "middle" && col === "center") return "center" as const;
+    if (row === "middle" && col === "right") return "right" as const;
+    if (row === "bottom" && col === "left") return "bottom-left" as const;
+    if (row === "bottom" && col === "center") return "bottom" as const;
+    return "bottom-right" as const;
+  }
+
   function normalizeDecorationForCanvas(d: StudioDecoration, surfaceW: number, surfaceH: number): StudioDecoration {
-    let left = typeof d.left === "number" ? d.left : undefined;
-    let top = typeof d.top === "number" ? d.top : undefined;
-    const w = typeof d.width === "number" ? d.width : 64;
-    const h = typeof d.height === "number" ? d.height : w;
-    const x = typeof d.x === "number" ? d.x : 0;
-    const y = typeof d.y === "number" ? d.y : 0;
-    if (left == null || top == null) {
-      switch (d.anchor) {
-        case "top-left": left = x; top = y; break;
-        case "top-right": left = surfaceW - w + x; top = y; break;
-        case "bottom-left": left = x; top = surfaceH - h + y; break;
-        case "bottom-right": left = surfaceW - w + x; top = surfaceH - h + y; break;
-        case "top": left = surfaceW / 2 - w / 2 + x; top = y; break;
-        case "bottom": left = surfaceW / 2 - w / 2 + x; top = surfaceH - h + y; break;
-        case "left": left = x; top = surfaceH / 2 - h / 2 + y; break;
-        case "right": left = surfaceW - w + x; top = surfaceH / 2 - h / 2 + y; break;
-        case "center": left = surfaceW / 2 - w / 2 + x; top = surfaceH / 2 - h / 2 + y; break;
-        default: left = x; top = y; break;
-      }
-    }
-    if (typeof d.right === "number") left = surfaceW - w - d.right;
-    if (typeof d.bottom === "number") top = surfaceH - h - d.bottom;
-    if (typeof d.left === "number") left = d.left;
-    if (typeof d.top === "number") top = d.top;
-    return { ...d, left: Math.round(left ?? 0), top: Math.round(top ?? 0), anchor: undefined, x: undefined, y: undefined, right: undefined, bottom: undefined };
+    // Convert any anchored/free legacy positioning into a clean anchored studio decoration.
+    const nd = normalizeStudioDecoration(d);
+    const rect = resolveStudioDecorationRect(nd, surfaceW, surfaceH);
+    const anchor = nd.anchor ?? anchorFromRect(rect.left, rect.top, rect.width, rect.height, surfaceW, surfaceH);
+    const pads = { top: 0, right: 0, bottom: 0, left: 0 };
+    const offs = offsetsForAnchorPosition(anchor, rect.left, rect.top, rect.width, rect.height, surfaceW, surfaceH, pads);
+    return {
+      ...nd,
+      anchor,
+      x: offs.x,
+      y: offs.y,
+      offsetX: 0,
+      offsetY: 0,
+      padding: 0,
+      paddingTop: undefined,
+      paddingRight: undefined,
+      paddingBottom: undefined,
+      paddingLeft: undefined,
+      width: Math.round(rect.width),
+      height: Math.round(rect.height),
+      left: undefined,
+      top: undefined,
+      right: undefined,
+      bottom: undefined,
+    };
   }
 
   function applyBuiltinCharacter(id: string) {
@@ -490,10 +621,7 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
       const mv = moves[e.key];
       if (mv) {
         e.preventDefault();
-        updateDecoration(selectedDecoration.id, {
-          left: num(selectedDecoration.left, 0) + mv[0], top: num(selectedDecoration.top, 0) + mv[1],
-          anchor: undefined, x: undefined, y: undefined, right: undefined, bottom: undefined,
-        });
+        nudgeDecoration(selectedDecoration.id, mv[0], mv[1]);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -714,19 +842,30 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
                         {design.message || " "}
                       </ChatBubble>
                       <div className={styles.overlayLayer} style={{ width: surfaceSize.w, height: surfaceSize.h, left: surfaceOffset.left, top: surfaceOffset.top }}>
-                        {visibleDecorations.map((d) => {
-                          const left = num(d.left, 0);
-                          const top = num(d.top, 0);
-                          const w = num(d.width, 64);
-                          const h = num(d.height, w);
+                        {visibleDecorations.map((d0) => {
+                          const d = normalizeStudioDecoration(d0);
+                          const rect = resolveStudioDecorationRect(d, surfaceSize.w, surfaceSize.h);
                           const selected = design.selected.kind === "decoration" && design.selected.id === d.id;
                           return (
-                            <div key={d.id}
+                            <div
+                              key={d.id}
                               className={`${styles.decoOverlay} ${selected ? styles.decoOverlaySelected : ""}`}
-                              style={{ left, top, width: w, height: h, transform: `rotate(${num(d.rotate, 0)}deg)`, opacity: d.opacity ?? 1 }}
-                              onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "move")}>
+                              style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height, transform: `rotate(${num(d.rotate, 0)}deg)`, opacity: d.opacity ?? 1 }}
+                              onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "move")}
+                            >
                               {selected && <div className={styles.decoLabel}>{d.name}</div>}
-                              {selected && <div className={`${styles.decoHandle} ${styles.decoHandleSE}`} onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "resize")} />}
+                              {selected && (
+                                <>
+                                  <div className={styles.rotateStem} />
+                                  <button type="button" className={styles.rotateHandle} onPointerDown={(e) => onRotatePointerDownWrap(e, d.id)} title="Rotate" aria-label="Rotate">
+                                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+                                      <path d="M21 3v6h-6" />
+                                    </svg>
+                                  </button>
+                                  <div className={`${styles.decoHandle} ${styles.decoHandleSE}`} onPointerDown={(e) => onDecoPointerDownWrap(e, d.id, "resize")} />
+                                </>
+                              )}
                             </div>
                           );
                         })}
@@ -791,33 +930,168 @@ export function BubbleStudio({ onExit }: { onExit?: () => void }) {
           <div className={styles.panelScroll}>
             {rightTab === "design" && (
               <>
-                {selectedDecoration && (
-                  <Group title="Decoration" icon={icon("sparkle")}>
-                    <div className={styles.fieldRow}>
-                      <NumField label="X" value={num(selectedDecoration.left, 0)} onChange={(v) => updateDecoration(selectedDecoration.id, { left: v, anchor: undefined, x: undefined, right: undefined })} />
-                      <NumField label="Y" value={num(selectedDecoration.top, 0)} onChange={(v) => updateDecoration(selectedDecoration.id, { top: v, anchor: undefined, y: undefined, bottom: undefined })} />
-                    </div>
-                    <div className={styles.fieldRow}>
-                      <NumField label="W" value={num(selectedDecoration.width, 72)} onChange={(v) => updateDecoration(selectedDecoration.id, { width: v })} />
-                      <NumField label="H" value={num(selectedDecoration.height, num(selectedDecoration.width, 72))} onChange={(v) => updateDecoration(selectedDecoration.id, { height: v })} />
-                    </div>
+                {selectedDecoration && (() => {
+                  const d = normalizeStudioDecoration(selectedDecoration);
+                  const anchor = getDecorationAnchor(d);
+                  const padBase = typeof d.padding === "number" ? d.padding : 0;
+                  const padLinked = d.paddingTop == null && d.paddingRight == null && d.paddingBottom == null && d.paddingLeft == null;
+                  const pTop = typeof d.paddingTop === "number" ? d.paddingTop : padBase;
+                  const pRight = typeof d.paddingRight === "number" ? d.paddingRight : padBase;
+                  const pBottom = typeof d.paddingBottom === "number" ? d.paddingBottom : padBase;
+                  const pLeft = typeof d.paddingLeft === "number" ? d.paddingLeft : padBase;
+                  const aspect = d.naturalAspect ?? ((num(d.width, 72) / Math.max(1, num(d.height, num(d.width, 72)))) || 1);
+                  const setPad = (side: "top"|"right"|"bottom"|"left", value: number) => {
+                    if (padLinked) {
+                      updateDecoration(d.id, { padding: value, paddingTop: undefined, paddingRight: undefined, paddingBottom: undefined, paddingLeft: undefined });
+                    } else {
+                      const next = { paddingTop: pTop, paddingRight: pRight, paddingBottom: pBottom, paddingLeft: pLeft, [side === "top" ? "paddingTop" : side === "right" ? "paddingRight" : side === "bottom" ? "paddingBottom" : "paddingLeft"]: value } as any;
+                      updateDecoration(d.id, { padding: undefined, ...next });
+                    }
+                  };
+                  const togglePadLink = () => {
+                    if (padLinked) {
+                      updateDecoration(d.id, { padding: undefined, paddingTop: padBase, paddingRight: padBase, paddingBottom: padBase, paddingLeft: padBase });
+                    } else {
+                      updateDecoration(d.id, { padding: pTop, paddingTop: undefined, paddingRight: undefined, paddingBottom: undefined, paddingLeft: undefined });
+                    }
+                  };
+                  const anchorBtn = (id: string, label: string) => (
+                    <button key={id} type="button" className={`${styles.alignCell} ${anchor === id ? styles.alignCellActive : ""}`} aria-label={label} title={label} aria-pressed={anchor === id} onClick={() => setDecorationAnchor(d.id, id as any)}>
+                      <span className={styles.alignDot} />
+                    </button>
+                  );
+                  return (
+                  <Group title="Position" icon={icon("canvas")}>
                     <div className={styles.field}>
-                      <div className={styles.labelRow}><label>Rotation</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.rotate, 0))}°</span></div>
-                      <input type="range" min={-180} max={180} value={num(selectedDecoration.rotate, 0)} onChange={(e) => updateDecoration(selectedDecoration.id, { rotate: Number(e.target.value) })} />
+                      <label>Alignment</label>
+                      <div className={styles.alignGrid} role="group" aria-label="Alignment">
+                        {anchorBtn("top-left","Top left")}
+                        {anchorBtn("top","Top center")}
+                        {anchorBtn("top-right","Top right")}
+                        {anchorBtn("left","Center left")}
+                        {anchorBtn("center","Center")}
+                        {anchorBtn("right","Center right")}
+                        {anchorBtn("bottom-left","Bottom left")}
+                        {anchorBtn("bottom","Bottom center")}
+                        {anchorBtn("bottom-right","Bottom right")}
+                      </div>
+                      <p className={styles.helpText}>Anchors the image so it stays in place when the bubble grows or shrinks.</p>
                     </div>
+                    <div className={styles.fieldRow}>
+                      <NumField label="Offset X" value={num(d.x, 0)} onChange={(v) => updateDecoration(d.id, { x: v, anchor: d.anchor })} />
+                      <NumField label="Offset Y" value={num(d.y, 0)} onChange={(v) => updateDecoration(d.id, { y: v, anchor: d.anchor })} />
+                    </div>
+                  </Group>
+                  );
+                })()}
+
+                {selectedDecoration && (() => {
+                  const d = normalizeStudioDecoration(selectedDecoration);
+                  const padBase = typeof d.padding === "number" ? d.padding : 0;
+                  const padLinked = d.paddingTop == null && d.paddingRight == null && d.paddingBottom == null && d.paddingLeft == null;
+                  const pTop = typeof d.paddingTop === "number" ? d.paddingTop : padBase;
+                  const pRight = typeof d.paddingRight === "number" ? d.paddingRight : padBase;
+                  const pBottom = typeof d.paddingBottom === "number" ? d.paddingBottom : padBase;
+                  const pLeft = typeof d.paddingLeft === "number" ? d.paddingLeft : padBase;
+                  const setPad = (side: "top"|"right"|"bottom"|"left", value: number) => {
+                    if (padLinked) {
+                      updateDecoration(d.id, { padding: value, paddingTop: undefined, paddingRight: undefined, paddingBottom: undefined, paddingLeft: undefined });
+                    } else {
+                      const next = { paddingTop: pTop, paddingRight: pRight, paddingBottom: pBottom, paddingLeft: pLeft, [side === "top" ? "paddingTop" : side === "right" ? "paddingRight" : side === "bottom" ? "paddingBottom" : "paddingLeft"]: value } as any;
+                      updateDecoration(d.id, { padding: undefined, ...next });
+                    }
+                  };
+                  const togglePadLink = () => {
+                    if (padLinked) {
+                      updateDecoration(d.id, { padding: undefined, paddingTop: padBase, paddingRight: padBase, paddingBottom: padBase, paddingLeft: padBase });
+                    } else {
+                      const avg = Math.round((pTop + pRight + pBottom + pLeft) / 4);
+                      updateDecoration(d.id, { padding: avg, paddingTop: undefined, paddingRight: undefined, paddingBottom: undefined, paddingLeft: undefined });
+                    }
+                  };
+                  return (
+                  <Group title="Spacing" icon={icon("layers")}>
+                    <div className={styles.inlineRow}>
+                      <button type="button" className={`${styles.smallBtn} ${padLinked ? styles.smallBtnActive : ""}`} onClick={togglePadLink}>{padLinked ? "Linked" : "Unlinked"}</button>
+                      <span className={styles.miniLabel}>{padLinked ? "Same padding on all sides" : "Adjust each side"}</span>
+                    </div>
+                    {padLinked ? (
+                      <div className={styles.field}>
+                        <div className={styles.labelRow}><label>Padding</label><span className={styles.valuePill}>{Math.round(padBase)}px</span></div>
+                        <input type="range" min={0} max={80} value={padBase} onChange={(e) => setPad("top", Number(e.target.value))} />
+                      </div>
+                    ) : (
+                      <div className={styles.padGrid}>
+                        <NumField label="Top" value={pTop} min={0} max={120} onChange={(v) => setPad("top", v)} />
+                        <NumField label="Right" value={pRight} min={0} max={120} onChange={(v) => setPad("right", v)} />
+                        <NumField label="Bottom" value={pBottom} min={0} max={120} onChange={(v) => setPad("bottom", v)} />
+                        <NumField label="Left" value={pLeft} min={0} max={120} onChange={(v) => setPad("left", v)} />
+                      </div>
+                    )}
+                  </Group>
+                  );
+                })()}
+
+                {selectedDecoration && (() => {
+                  const d = normalizeStudioDecoration(selectedDecoration);
+                  const rotate = num(d.rotate, 0);
+                  return (
+                  <Group title="Transform" icon={icon("reset")}>
                     <div className={styles.field}>
-                      <div className={styles.labelRow}><label>Opacity</label><span className={styles.valuePill}>{Math.round(num(selectedDecoration.opacity, 1) * 100)}%</span></div>
-                      <input type="range" min={10} max={100} value={Math.round(num(selectedDecoration.opacity, 1) * 100)} onChange={(e) => updateDecoration(selectedDecoration.id, { opacity: Number(e.target.value) / 100 })} />
+                      <div className={styles.labelRow}><label>Rotation</label><span className={styles.valuePill}>{Math.round(rotate)}°</span></div>
+                      <input type="range" min={-180} max={180} value={rotate} onChange={(e) => updateDecoration(d.id, { rotate: Number(e.target.value) })} />
+                    </div>
+                    <div className={styles.fieldRow}>
+                      <NumField label="Angle" value={rotate} min={-180} max={180} onChange={(v) => updateDecoration(d.id, { rotate: clamp(v, -180, 180) })} />
+                      <button type="button" className={`${styles.btn} ${styles.btnSmall}`} onClick={() => updateDecoration(d.id, { rotate: 0 })}>Reset</button>
                     </div>
                     <div className={styles.segRow}>
-                      <button type="button" className={`${styles.segBtn} ${selectedDecoration.flipX ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(selectedDecoration.id, { flipX: !selectedDecoration.flipX })}>Flip H</button>
-                      <button type="button" className={`${styles.segBtn} ${selectedDecoration.flipY ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(selectedDecoration.id, { flipY: !selectedDecoration.flipY })}>Flip V</button>
-                      <button type="button" className={styles.segBtn} onClick={() => bringToFront(selectedDecoration.id)}>Front</button>
-                      <button type="button" className={styles.segBtn} onClick={() => sendToBack(selectedDecoration.id)}>Back</button>
+                      <button type="button" className={styles.segBtn} onClick={() => updateDecoration(d.id, { rotate: Math.round(rotate - 15) })}>-15°</button>
+                      <button type="button" className={styles.segBtn} onClick={() => updateDecoration(d.id, { rotate: Math.round(rotate + 15) })}>+15°</button>
+                      <button type="button" className={`${styles.segBtn} ${d.flipX ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(d.id, { flipX: !d.flipX })}>Flip H</button>
+                      <button type="button" className={`${styles.segBtn} ${d.flipY ? styles.segBtnActive : ""}`} onClick={() => updateDecoration(d.id, { flipY: !d.flipY })}>Flip V</button>
                     </div>
-                    <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => removeDecoration(selectedDecoration.id)}>{icon("trash")} Remove decoration</button>
                   </Group>
-                )}
+                  );
+                })()}
+
+                {selectedDecoration && (() => {
+                  const d = normalizeStudioDecoration(selectedDecoration);
+                  const w = num(d.width, 72);
+                  const h = num(d.height, w);
+                  const aspect = d.naturalAspect ?? (w / Math.max(1, h)) ?? 1;
+                  const lock = d.lockAspectRatio !== false;
+                  return (
+                  <Group title="Size" icon={icon("image")}>
+                    <div className={styles.fieldRow}>
+                      <NumField label="W" value={w} min={12} max={600} onChange={(v) => {
+                        const width = clamp(v, 12, 600);
+                        updateDecoration(d.id, { width: Math.round(width), height: lock ? Math.round(width / Math.max(0.1, aspect)) : Math.round(h) });
+                      }} />
+                      <NumField label="H" value={h} min={12} max={600} onChange={(v) => {
+                        const height = clamp(v, 12, 600);
+                        updateDecoration(d.id, { height: Math.round(height), width: lock ? Math.round(height * Math.max(0.1, aspect)) : Math.round(w) });
+                      }} />
+                    </div>
+                    <div className={styles.inlineRow}>
+                      <button type="button" className={`${styles.smallBtn} ${lock ? styles.smallBtnActive : ""}`} onClick={() => updateDecoration(d.id, { lockAspectRatio: !lock, naturalAspect: aspect })}>{lock ? "Aspect locked" : "Aspect free"}</button>
+                      <button type="button" className={styles.smallBtn} onClick={() => {
+                        const natW = d.naturalAspect && d.height ? Math.round(num(d.height, h) * d.naturalAspect) : Math.round(w);
+                        updateDecoration(d.id, { width: natW, height: Math.round(natW / Math.max(0.1, aspect)), naturalAspect: aspect });
+                      }}>Reset size</button>
+                    </div>
+                    <div className={styles.field}>
+                      <div className={styles.labelRow}><label>Opacity</label><span className={styles.valuePill}>{Math.round(num(d.opacity, 1) * 100)}%</span></div>
+                      <input type="range" min={10} max={100} value={Math.round(num(d.opacity, 1) * 100)} onChange={(e) => updateDecoration(d.id, { opacity: Number(e.target.value) / 100 })} />
+                    </div>
+                    <div className={styles.segRow}>
+                      <button type="button" className={styles.segBtn} onClick={() => bringToFront(d.id)}>Front</button>
+                      <button type="button" className={styles.segBtn} onClick={() => sendToBack(d.id)}>Back</button>
+                      <button type="button" className={`${styles.btn} ${styles.btnSmall} ${styles.btnDanger}`} onClick={() => removeDecoration(d.id)}>{icon("trash")} Remove</button>
+                    </div>
+                  </Group>
+                  );
+                })()}
 
                 <Group title="Message" icon={icon("chat")}>
                   <div className={styles.field}>

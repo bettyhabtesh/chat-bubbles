@@ -84,10 +84,11 @@ import "expressive-chat-bubbles/style.css";
 
 `ChatBubble` renders:
 
-- your message content (`children`) as real DOM text/content,
+- your message content (`children` or `message`) as real DOM text/content,
 - a styled bubble surface,
 - an optional shape treatment (built-in or custom),
 - zero or more decorative image elements.
+- an optional built-in theme picker (long-press to personalize).
 
 ### 2. Variants (named styles)
 
@@ -98,6 +99,55 @@ A variant is a registered `BubbleStyle` with an `id` (e.g. `chombe`). Built-in v
 Decorations are plain data objects (`BubbleDecoration`) describing images positioned around the bubble. They can be anchored (`top-left`, `bottom-right`, etc.) or freely positioned with CSS coordinates.
 
 ## Usage
+
+### End-user theme picker (built-in)
+
+Let users personalize their own bubble by long-pressing a message. The picker uses the library's registered styles (built-ins + any custom styles you registered), so it stays in sync automatically.
+
+```tsx
+import { ChatBubble } from "expressive-chat-bubbles";
+import "expressive-chat-bubbles/style.css";
+
+function ChatMessage() {
+  return (
+    <ChatBubble
+      message="Hello! How are you?"
+      variant="chombe"
+      enableThemePicker
+      onThemeChange={(theme) => console.log(theme)}
+    />
+  );
+}
+```
+
+To apply the selected theme to **all of the current user's messages** (and keep other users' messages unchanged), wrap the user's messages in `BubbleThemeProvider`:
+
+```tsx
+import { BubbleThemeProvider, ChatBubble } from "expressive-chat-bubbles";
+
+function MyMessages() {
+  return (
+    <BubbleThemeProvider
+      defaultVariant="chombe"
+      onVariantChange={(theme) => saveThemeToBackend(theme)} // persist your way
+    >
+      <ChatBubble side="outgoing" enableThemePicker message="Hi!" />
+      <ChatBubble side="outgoing" enableThemePicker message="How are you?" />
+    </BubbleThemeProvider>
+  );
+}
+
+// Someone else's message (not wrapped / no picker) stays independent:
+<ChatBubble side="incoming" variant="bubu">Hey!</ChatBubble>
+```
+
+Notes:
+- `enableThemePicker` is opt-in (default off), so existing integrations are unaffected.
+- Long-press (touch/mouse hold) or keyboard (focus + Enter/Space) opens the picker.
+- Use `availableThemes` / `availableVariants` to limit choices.
+- Use `defaultVariant` for an initial uncontrolled value, or `variant` for a controlled value.
+- Use `themeScope="message"` to keep selection local to one bubble even inside a provider.
+- The library does not force a storage mechanism; use `onThemeChange` / `onVariantChange` (or provider `storageKey` for optional localStorage convenience).
 
 ### Incoming and outgoing messages
 

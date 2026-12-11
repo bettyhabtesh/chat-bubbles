@@ -6,10 +6,16 @@ import {
   scaleWithDecoration,
 } from "./decorationSize";
 
+function addPx(value: string, extraPx: number): string {
+  if (!extraPx) return value;
+  return `calc(${toCalcTerm(value)} + ${extraPx}px)`;
+}
+
 function anchorStyles(
   anchor: DecorationAnchor,
   x: string | number,
   y: string | number,
+  pad: { top: number; right: number; bottom: number; left: number },
 ): CSSProperties {
   const xCss = typeof x === "number" ? `${x}px` : x;
   const yCss = typeof y === "number" ? `${y}px` : y;
@@ -17,36 +23,36 @@ function anchorStyles(
   switch (anchor) {
     case "top":
       return {
-        top: yCss,
+        top: addPx(yCss, pad.top),
         left: "50%",
         transform: `translateX(-50%) translateX(${xCss})`,
       };
     case "bottom":
       return {
-        bottom: negateCss(yCss),
+        bottom: addPx(negateCss(yCss), pad.bottom),
         left: "50%",
         transform: `translateX(-50%) translateX(${xCss})`,
       };
     case "left":
       return {
-        left: xCss,
+        left: addPx(xCss, pad.left),
         top: "50%",
         transform: `translateY(calc(-50% + ${toCalcTerm(yCss)}))`,
       };
     case "right":
       return {
-        right: negateCss(xCss),
+        right: addPx(negateCss(xCss), pad.right),
         top: "50%",
         transform: `translateY(calc(-50% + ${toCalcTerm(yCss)}))`,
       };
     case "top-left":
-      return { top: yCss, left: xCss };
+      return { top: addPx(yCss, pad.top), left: addPx(xCss, pad.left) };
     case "top-right":
-      return { top: yCss, right: negateCss(xCss) };
+      return { top: addPx(yCss, pad.top), right: addPx(negateCss(xCss), pad.right) };
     case "bottom-left":
-      return { bottom: negateCss(yCss), left: xCss };
+      return { bottom: addPx(negateCss(yCss), pad.bottom), left: addPx(xCss, pad.left) };
     case "bottom-right":
-      return { bottom: negateCss(yCss), right: negateCss(xCss) };
+      return { bottom: addPx(negateCss(yCss), pad.bottom), right: addPx(negateCss(xCss), pad.right) };
     case "center":
       return {
         top: "50%",
@@ -54,8 +60,18 @@ function anchorStyles(
         transform: `translate(-50%, -50%) translate(${xCss}, ${yCss})`,
       };
     default:
-      return { top: yCss, left: xCss };
+      return { top: addPx(yCss, pad.top), left: addPx(xCss, pad.left) };
   }
+}
+
+function resolveAnchorPadding(decoration: BubbleDecoration): { top: number; right: number; bottom: number; left: number } {
+  const base = typeof decoration.padding === "number" ? decoration.padding : 0;
+  return {
+    top: typeof decoration.paddingTop === "number" ? decoration.paddingTop : base,
+    right: typeof decoration.paddingRight === "number" ? decoration.paddingRight : base,
+    bottom: typeof decoration.paddingBottom === "number" ? decoration.paddingBottom : base,
+    left: typeof decoration.paddingLeft === "number" ? decoration.paddingLeft : base,
+  };
 }
 
 function negateCss(value: string): string {
@@ -85,6 +101,8 @@ export function resolveDecorationStyle(decoration: BubbleDecoration): CSSPropert
     anchor = "top-left",
     x = 0,
     y = 0,
+    offsetX = 0,
+    offsetY = 0,
     height,
     rotate = 0,
     scale = 1,
@@ -102,6 +120,10 @@ export function resolveDecorationStyle(decoration: BubbleDecoration): CSSPropert
   const hasFreeCoords =
     left != null || top != null || right != null || bottom != null;
 
+  const pads = resolveAnchorPadding(decoration);
+  const effectiveX = (typeof x === "number" ? x : 0) + offsetX;
+  const effectiveY = (typeof y === "number" ? y : 0) + offsetY;
+
   const position: CSSProperties = hasFreeCoords
     ? {
         left: scaled(left),
@@ -109,7 +131,7 @@ export function resolveDecorationStyle(decoration: BubbleDecoration): CSSPropert
         right: scaled(right),
         bottom: scaled(bottom),
       }
-    : anchorStyles(anchor, scaled(x) ?? 0, scaled(y) ?? 0);
+    : anchorStyles(anchor, scaled(effectiveX) ?? 0, scaled(effectiveY) ?? 0, pads);
 
   const transforms: string[] = [];
   if (typeof position.transform === "string") {

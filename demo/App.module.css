@@ -1499,3 +1499,18 @@
 .charName {
   font-size: 1.3rem;
 }
+
+/* Theme picker demo */
+.chatPreviewStack {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 220px;
+}
+
+.pickerHint {
+  margin: 6px 0 0;
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}

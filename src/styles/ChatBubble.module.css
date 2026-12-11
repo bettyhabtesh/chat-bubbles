@@ -113,6 +113,24 @@
   box-sizing: border-box;
 }
 
+.themePickerEnabled {
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.themePickerEnabled .frame,
+.themePickerEnabled .surface {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.themePickerEnabled:focus-visible {
+  outline: 2px solid #d86a52;
+  outline-offset: 4px;
+  border-radius: 8px;
+}
+
 .decorationLayer {
   position: absolute;
   inset: 0;
