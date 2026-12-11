@@ -1,8 +1,9 @@
-import { describe, it, expect, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, it, expect, beforeEach, vi } from "vitest";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import {
   ChatBubble,
   BubbleStylePicker,
+  BubbleThemeProvider,
   registerBubbleStyle,
   getBubbleStyle,
   listBubbleStyles,
@@ -255,5 +256,128 @@ describe("reduced motion", () => {
       </ChatBubble>,
     );
     expect(container.querySelector("[data-ecb-variant='sunny']")).toBeTruthy();
+  });
+});
+
+describe("built-in theme picker", () => {
+  it("opens on long press and applies selected theme to the message", () => {
+    vi.useFakeTimers();
+    const onThemeChange = vi.fn();
+
+    render(
+      <ChatBubble
+        variant="chombe"
+        enableThemePicker
+        pickerPreviewText="Hi!"
+        onThemeChange={onThemeChange}
+        data-testid="my-bubble"
+      >
+        Hello
+      </ChatBubble>,
+    );
+
+    const bubble = screen.getByTestId("my-bubble");
+    fireEvent.pointerDown(bubble, { pointerType: "touch", clientX: 10, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(500);
+    });
+
+    expect(screen.getByRole("dialog", { name: "Choose your bubble style" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Pox" }));
+
+    expect(onThemeChange).toHaveBeenCalledWith("pox");
+    expect(bubble).toHaveAttribute("data-ecb-variant", "pox");
+    vi.useRealTimers();
+  });
+
+  it("does not open when disabled (backward compatible default)", () => {
+    vi.useFakeTimers();
+    render(
+      <ChatBubble variant="chombe" data-testid="plain-bubble">
+        Hello
+      </ChatBubble>,
+    );
+    const bubble = screen.getByTestId("plain-bubble");
+    fireEvent.pointerDown(bubble, { pointerType: "touch", clientX: 10, clientY: 10 });
+    act(() => {
+      vi.advanceTimersByTime(600);
+    });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it("supports keyboard opening and controlled theme changes", () => {
+    const onThemeChange = vi.fn();
+    const { rerender } = render(
+      <ChatBubble
+        variant="chombe"
+        enableThemePicker
+        onThemeChange={onThemeChange}
+        data-testid="kb-bubble"
+      >
+        Hello
+      </ChatBubble>,
+    );
+
+    const bubble = screen.getByTestId("kb-bubble");
+    bubble.focus();
+    fireEvent.keyDown(bubble, { key: "Enter" });
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("radio", { name: "Sunny" }));
+    expect(onThemeChange).toHaveBeenCalledWith("sunny");
+
+    // Simulate developer-controlled update
+    rerender(
+      <ChatBubble
+        variant="sunny"
+        enableThemePicker
+        onThemeChange={onThemeChange}
+        data-testid="kb-bubble"
+      >
+        Hello
+      </ChatBubble>,
+    );
+    expect(screen.getByTestId("kb-bubble")).toHaveAttribute("data-ecb-variant", "sunny");
+  });
+
+  it("can apply selection globally to the current user's messages via BubbleThemeProvider", () => {
+    const onVariantChange = vi.fn();
+    render(
+      <BubbleThemeProvider defaultVariant="chombe" onVariantChange={onVariantChange}>
+        <ChatBubble side="outgoing" enableThemePicker data-testid="m1">One</ChatBubble>
+        <ChatBubble side="outgoing" enableThemePicker data-testid="m2">Two</ChatBubble>
+        <ChatBubble side="incoming" variant="bubu" data-testid="other">Other</ChatBubble>
+      </BubbleThemeProvider>,
+    );
+
+    // Open via keyboard for determinism
+    const m1 = screen.getByTestId("m1");
+    m1.focus();
+    fireEvent.keyDown(m1, { key: "Enter" });
+    fireEvent.click(screen.getByRole("radio", { name: "Mario" }));
+
+    expect(onVariantChange).toHaveBeenCalledWith("mario");
+    expect(screen.getByTestId("m1")).toHaveAttribute("data-ecb-variant", "mario");
+    expect(screen.getByTestId("m2")).toHaveAttribute("data-ecb-variant", "mario");
+    // Incoming/other person's bubble is unaffected
+    expect(screen.getByTestId("other")).toHaveAttribute("data-ecb-variant", "bubu");
+  });
+
+  it("supports limiting available themes", () => {
+    render(
+      <ChatBubble
+        variant="chombe"
+        enableThemePicker
+        availableThemes={["chombe", "pox"]}
+        data-testid="limited"
+      >
+        Hi
+      </ChatBubble>,
+    );
+    screen.getByTestId("limited").focus();
+    fireEvent.keyDown(screen.getByTestId("limited"), { key: "Enter" });
+    expect(screen.getByRole("radio", { name: "Chombe" })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Pox" })).toBeInTheDocument();
+    expect(screen.queryByRole("radio", { name: "Sunny" })).not.toBeInTheDocument();
   });
 });

@@ -26,9 +26,20 @@ export interface BubbleDecoration {
   alt?: string;
   /** Named anchor; ignored when `left`/`top`/`right`/`bottom` are provided */
   anchor?: DecorationAnchor;
-  /** Offset from the resolved anchor, in pixels (positive moves inward unless using free coords) */
+  /** Offset from the resolved anchor, in pixels (positive moves inward). */
   x?: number;
   y?: number;
+  /** Horizontal offset from anchor (added to x). Useful for editor controls. */
+  offsetX?: number;
+  /** Vertical offset from anchor (added to y). Useful for editor controls. */
+  offsetY?: number;
+  /** Uniform spacing from the anchored edge(s), in px. */
+  padding?: number;
+  /** Per-side spacing from anchored edges, in px (overrides `padding` per side). */
+  paddingTop?: number;
+  paddingRight?: number;
+  paddingBottom?: number;
+  paddingLeft?: number;
   /** Absolute CSS `left` — enables free positioning */
   left?: string | number;
   /** Absolute CSS `top` */
@@ -134,8 +145,12 @@ export interface BubbleStyle {
 
 export interface ChatBubbleProps {
   children?: ReactNode;
+  /** Message content (alias for children, for convenience). */
+  message?: ReactNode;
   /** Built-in or registered style id */
   variant?: string;
+  /** Initial variant when using the built-in theme picker in uncontrolled mode. */
+  defaultVariant?: string;
   /** Alignment presentation */
   side?: BubbleSide;
   /** Full style override (merged over variant) */
@@ -163,8 +178,29 @@ export interface ChatBubbleProps {
   contentStyle?: CSSProperties;
   /** Disable enter animation */
   animated?: boolean;
+  /** Enable the built-in long-press theme picker for this bubble. */
+  enableThemePicker?: boolean;
+  /** Theme IDs available in the picker. Defaults to all registered styles. */
+  availableVariants?: string[];
+  /** Alias for `availableVariants`. */
+  availableThemes?: string[];
+  /** Called when the user selects a theme from the picker. */
+  onVariantChange?: (variantId: string) => void;
+  /** Alias for `onVariantChange`. */
+  onThemeChange?: (themeId: string) => void;
+  /** Title shown in the theme picker. */
+  pickerTitle?: string;
+  /** Preview message shown for each theme in the picker. */
+  pickerPreviewText?: string;
+  /** Controlled open state for the theme picker. */
+  themePickerOpen?: boolean;
+  /** Called when the theme picker opens or closes. */
+  onThemePickerOpenChange?: (open: boolean) => void;
+  /** Whether a selection applies only to this bubble or to the current user's theme (via BubbleThemeProvider). Defaults to "user" when a provider is present, otherwise "message". */
+  themeScope?: "message" | "user";
   role?: string;
   "aria-label"?: string;
+  "data-testid"?: string;
 }
 
 export interface BubbleStylePickerProps {
@@ -177,5 +213,17 @@ export interface BubbleStylePickerProps {
   previewText?: string;
   disabled?: boolean;
   name?: string;
+  "aria-label"?: string;
+}
+
+export interface ChatBubbleThemePickerProps {
+  open: boolean;
+  value?: string;
+  onChange?: (styleId: string) => void;
+  onClose?: () => void;
+  /** Style ids to show; defaults to all registered styles */
+  styles?: string[];
+  title?: string;
+  previewText?: string;
   "aria-label"?: string;
 }

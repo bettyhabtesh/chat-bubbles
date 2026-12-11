@@ -1,6 +1,9 @@
 export { ChatBubble } from "./components/ChatBubble";
 export { BubbleStylePicker } from "./components/BubbleStylePicker";
 export { BubbleDecorationLayer } from "./components/BubbleDecorationLayer";
+export { ChatBubbleThemePicker } from "./components/ChatBubbleThemePicker";
+export { BubbleThemeProvider, useBubbleTheme } from "./components/BubbleThemeProvider";
+export type { BubbleThemeProviderProps, BubbleThemeContextValue } from "./components/BubbleThemeProvider";
 
 export {
   registerBubbleStyle,
@@ -33,4 +36,5 @@ export type {
   BubbleStyle,
   ChatBubbleProps,
   BubbleStylePickerProps,
+  ChatBubbleThemePickerProps,
 } from "./types";

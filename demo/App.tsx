@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import {
   ChatBubble,
+  BubbleThemeProvider,
   registerBubbleStyle,
   hasBubbleStyle,
   type BubbleSide,
@@ -525,6 +526,9 @@ function Playground({ character, onCharacter }: { character: string; onCharacter
   const [side, setSide] = useState<BubbleSide>("incoming");
   const [dark, setDark] = useState(false);
   const [meadow, setMeadow] = useState(() => hasBubbleStyle("meadow"));
+  const [pickerEnabled, setPickerEnabled] = useState(true);
+  const [userVariant, setUserVariant] = useState("chombe");
+  const [lastPicked, setLastPicked] = useState<string | null>(null);
 
   const options = useMemo(
     () => [...CHARACTERS.map((c) => ({ id: c.id, name: c.name })), ...(meadow ? [{ id: "meadow", name: "Meadow" }] : [])],
@@ -552,7 +556,20 @@ function Playground({ character, onCharacter }: { character: string; onCharacter
     onCharacter("meadow");
   };
 
-  const code = `<ChatBubble variant="${character}"${side === "outgoing" ? ` side="outgoing"` : ""}>
+  const code = pickerEnabled
+    ? `<BubbleThemeProvider
+  defaultVariant="${userVariant}"
+  onVariantChange={(theme) => saveUserTheme(theme)}
+>
+  <ChatBubble
+    side="${side}"
+    enableThemePicker
+    onThemeChange={(theme) => console.log(theme)}
+  >
+    ${message || "…"}
+  </ChatBubble>
+</BubbleThemeProvider>`
+    : `<ChatBubble variant="${character}"${side === "outgoing" ? ` side="outgoing"` : ""}>
   ${message || "…"}
 </ChatBubble>`;
 
@@ -629,6 +646,22 @@ function Playground({ character, onCharacter }: { character: string; onCharacter
 
         <div className={styles.customNote}>
           <div>
+            <p className={styles.customTitle}>User personalization</p>
+            <p className={styles.customText}>
+              Long-press a sent bubble to open the built-in theme picker.
+            </p>
+          </div>
+          <button
+            type="button"
+            className={`${styles.btn} ${styles.btnSoft}`}
+            onClick={() => setPickerEnabled((v) => !v)}
+          >
+            {pickerEnabled ? "Picker: on" : "Picker: off"}
+          </button>
+        </div>
+
+        <div className={styles.customNote}>
+          <div>
             <p className={styles.customTitle}>Bring your own style</p>
             <p className={styles.customText}>
               <code>registerBubbleStyle()</code> adds new looks at runtime.
@@ -642,10 +675,42 @@ function Playground({ character, onCharacter }: { character: string; onCharacter
 
       <div className={styles.previewCol}>
         <div className={`${styles.previewStage} ${dark ? styles.previewStageDark : ""}`}>
-          <div className={side === "outgoing" ? styles.rowOut : styles.rowIn}>
-            <ChatBubble key={`${character}-${side}`} variant={character} side={side}>
-              {message || " "}
-            </ChatBubble>
+          <div className={styles.chatPreviewStack}>
+            <div className={styles.rowIn}>
+              <ChatBubble variant="bubu" side="incoming">
+                {pickerEnabled ? "Long-press my reply to change my bubble style." : "Incoming messages keep their own style."}
+              </ChatBubble>
+            </div>
+            <div className={styles.rowOut}>
+              {pickerEnabled ? (
+                <BubbleThemeProvider
+                  defaultVariant={userVariant}
+                  onVariantChange={(theme) => {
+                    setUserVariant(theme);
+                    setLastPicked(theme);
+                  }}
+                >
+                  <ChatBubble
+                    side={side === "outgoing" ? "outgoing" : "outgoing"}
+                    enableThemePicker
+                    pickerPreviewText="Hi!"
+                    onThemeChange={(theme) => setLastPicked(theme)}
+                    aria-label="Your message. Long press to choose a bubble style."
+                  >
+                    {message || " "}
+                  </ChatBubble>
+                </BubbleThemeProvider>
+              ) : (
+                <ChatBubble key={`${character}-${side}`} variant={character} side={side}>
+                  {message || " "}
+                </ChatBubble>
+              )}
+            </div>
+            <p className={styles.pickerHint}>
+              {pickerEnabled
+                ? `Tip: long-press (or press Enter) on your message. Selected: ${lastPicked ?? userVariant}.`
+                : "Enable the picker to let users personalize their own messages."}
+            </p>
           </div>
         </div>
         <CodeBlock code={code} />
