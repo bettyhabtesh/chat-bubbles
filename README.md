@@ -10,9 +10,6 @@
   <a href="https://www.npmjs.com/package/expressive-chat-bubbles">
     <img src="https://img.shields.io/npm/v/expressive-chat-bubbles?color=ec83a8&style=flat-square" alt="npm version" />
   </a>
-  <a href="https://www.npmjs.com/package/expressive-chat-bubbles">
-    <img src="https://img.shields.io/npm/dm/expressive-chat-bubbles?color=d9a4ca&style=flat-square" alt="npm downloads" />
-  </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/npm/l/expressive-chat-bubbles?color=b9a1df&style=flat-square" alt="MIT License" />
   </a>
