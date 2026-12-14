@@ -35,7 +35,7 @@ Choose from nine built-in characters, let users personalize their messages, or d
 Whether you're building a messaging app, a social platform, or a community experience, give your conversations something different.
 
 <p align="center">
-  <img src="./docs/images/hero.png" alt="Expressive Chat Bubbles – character-based chat bubble showcase" width="100%" />
+  <img src="https://raw.githubusercontent.com/bettyhabtesh/expressive-chat-bubbles/main/docs/images/hero.png" alt="Expressive Chat Bubbles – character-based chat bubble showcase" width="100%" />
 </p>
 
 ---
@@ -123,7 +123,7 @@ Give users the freedom to choose how their conversations look.
 With the built-in theme picker, users can long-press a message and explore different character styles.
 
 <p align="center">
-  <img src="./docs/images/theme-picker.png" alt="Interactive character-based chat bubble theme picker" width="100%" />
+  <img src="https://raw.githubusercontent.com/bettyhabtesh/expressive-chat-bubbles/main/docs/images/theme-picker.png" alt="Interactive character-based chat bubble theme picker" width="100%" />
 </p>
 
 Instead of being stuck with one design, users can choose the character that matches their personality.
@@ -147,7 +147,7 @@ What if you want something completely different?
 Bubble Studio lets you experiment with your own character assets and build custom chat bubble designs visually.
 
 <p align="center">
-  <img src="./docs/images/bubble-studio.png" alt="Bubble Studio – visual chat bubble design editor" width="100%" />
+  <img src="https://raw.githubusercontent.com/bettyhabtesh/expressive-chat-bubbles/main/docs/images/bubble-studio.png" alt="Bubble Studio – visual chat bubble design editor" width="100%" />
 </p>
 
 ### Build your own character
