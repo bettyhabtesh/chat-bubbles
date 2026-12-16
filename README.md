@@ -37,8 +37,8 @@ Whether you're building a messaging app, a social platform, or a community exper
 
 <p align="center">
   <img
-    src="https://raw.githubusercontent.com/bettyhabtesh/expressive-chat-bubbles/main/docs/images/hero.png"
-    alt="Expressive Chat Bubbles – character-based chat bubble showcase"
+    src="https://raw.githubusercontent.com/bettyhabtesh/chat-bubbles/main/docs/images/hero.png"
+    alt="Expressive Chat Bubbles showcase"
     width="100%"
   />
 </p>
@@ -129,7 +129,7 @@ With the built-in theme picker, users can long-press a message and explore diffe
 
 <p align="center">
   <img
-    src="https://cdn.jsdelivr.net/gh/bettyhabtesh/expressive-chat-bubbles@main/docs/images/theme-picker.png"
+    src="https://raw.githubusercontent.com/bettyhabtesh/chat-bubbles/main/docs/images/theme-picker.png"
     alt="Interactive character-based chat bubble theme picker"
     width="100%"
   />
@@ -158,7 +158,7 @@ Bubble Studio lets you experiment with your own character assets and build custo
 
 <p align="center">
   <img
-    src="https://cdn.jsdelivr.net/gh/bettyhabtesh/expressive-chat-bubbles@main/docs/images/bubble-studio.png"
+    src="https://raw.githubusercontent.com/bettyhabtesh/chat-bubbles/main/docs/images/bubble-studio.png"
     alt="Bubble Studio – visual chat bubble design editor"
     width="100%"
   />
