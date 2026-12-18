@@ -1,19 +1,23 @@
-# expressive-chat-bubbles 
+# Expressive Chat Bubbles (expressive-chat-bubbles)
 
-<h3 align="center">Make every message a little more expressive.</h3>
+<h3 align="center">A React chat bubble library for expressive, character-based messaging UI.</h3>
 
 <p align="center">
-  A character-driven React chat bubble library that brings personality, creativity, and customization to your conversations.
+  Expressive Chat Bubbles is a customizable React chat bubble component library that brings personality, animated character themes, and design flexibility to your chat interfaces.
 </p>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/expressive-chat-bubbles">
-    <img src="https://img.shields.io/npm/v/expressive-chat-bubbles?color=ec83a8&style=flat-square" alt="npm version" />
+    <img src="https://img.shields.io/npm/v/expressive-chat-bubbles?color=ec83a8&style=flat-square" alt="npm version for expressive-chat-bubbles" />
   </a>
   <a href="./LICENSE">
     <img src="https://img.shields.io/npm/l/expressive-chat-bubbles?color=b9a1df&style=flat-square" alt="MIT License" />
   </a>
-  <img src="https://img.shields.io/badge/TypeScript-supported-3178C6?style=flat-square" alt="TypeScript" />
+  <a href="https://www.npmjs.com/package/expressive-chat-bubbles">
+    <img src="https://img.shields.io/npm/dm/expressive-chat-bubbles?color=7cc7a8&style=flat-square" alt="npm downloads for expressive-chat-bubbles" />
+  </a>
+  <img src="https://img.shields.io/badge/TypeScript-supported-3178C6?style=flat-square" alt="TypeScript supported" />
+  <img src="https://img.shields.io/badge/React-18%2B-61DAFB?style=flat-square&logo=react&logoColor=111" alt="React 18 plus compatible" />
 </p>
 
 <p align="center">
@@ -257,68 +261,67 @@ function App() {
 
 ---
 
-## 📚 More documentation
+## FAQ
 
-For additional component options, customization examples, and API details, explore the source code and live demo.
+### What is Expressive Chat Bubbles?
+Expressive Chat Bubbles is an open-source React chat bubble library for building expressive, character-based messaging UI. It includes ready-made React chat bubble components, built-in themes, and a visual Bubble Studio.
 
-- [GitHub Repository](https://github.com/bettyhabtesh/expressive-chat-bubbles)
-- [npm Documentation](https://www.npmjs.com/package/expressive-chat-bubbles)
-- [Live Demo](https://chat-bubbles-five.vercel.app/)
+### How do I install Expressive Chat Bubbles?
+Install it with npm:
+
+```bash
+npm install expressive-chat-bubbles
+```
+
+### How do I use it with React?
+Import the component and stylesheet, then render a `ChatBubble`:
+
+```tsx
+import { ChatBubble } from "expressive-chat-bubbles";
+import "expressive-chat-bubbles/style.css";
+
+export function Example() {
+  return <ChatBubble variant="chombe">Hello!</ChatBubble>;
+}
+```
+
+### Can I create custom chat bubble designs?
+Yes. You can customize bubbles with props, register reusable styles with `registerBubbleStyle()`, or design custom chat bubble layouts visually in Bubble Studio.
+
+### Can I upload my own character assets?
+Yes. Bubble Studio supports PNG, JPG, JPEG, and WebP image uploads so you can use your own character assets and decorations.
+
+### Does it support TypeScript?
+Yes. The package includes TypeScript types and works well in React + TypeScript projects.
+
+### Can I customize bubble themes?
+Yes. You can use the built-in themes, let users pick a theme with the theme picker, or create your own custom chat bubble themes.
+
+### Is it free and open source?
+Yes. Expressive Chat Bubbles is free and open source under the MIT license.
+
+## Documentation and links
+
+- [Live demo](https://chat-bubbles-five.vercel.app/)
 - [Bubble Studio](https://chat-bubbles-five.vercel.app/#/studio)
+- [npm package](https://www.npmjs.com/package/expressive-chat-bubbles)
+- [GitHub repository](https://github.com/bettyhabtesh/chat-bubbles)
+- [Issues](https://github.com/bettyhabtesh/chat-bubbles/issues)
+
+## Keywords
+
+React chat bubble library, React chat UI components, customizable React chat bubbles, animated chat bubbles for React, React messaging UI library, character-based chat bubbles, React chat bubble components, custom chat bubble themes, React chat UI design library.
 
 ---
 
-## 🛠️ Development
+## 🤝 Contributions welcome
 
-Clone the repository:
+This project is just getting started, and contributions are welcome.
 
-\`\`\`bash
-git clone https://github.com/bettyhabtesh/expressive-chat-bubbles.git
-
-cd expressive-chat-bubbles
-
-npm install
-\`\`\`
-
-Start the development server:
-
-\`\`\`bash
-npm run dev
-\`\`\`
-
-Build the package:
-
-\`\`\`bash
-npm run build
-\`\`\`
+If you have ideas for new characters, improvements, or features, feel free to open an issue or contribute.
 
 ---
 
-##  Support the project
+## License
 
-If you enjoy expressive-chat-bubbles, here are a few ways to support its development:
-
-- ⭐ Star the repository.
-- 📦 Try the package in your project.
-- 🐛 Report bugs and suggest improvements.
-- 💡 Suggest new characters and features.
-- 🧑‍💻 Contribute to the project.
-- 📢 Share it with other React developers.
-
-<p align="center">
-  <a href="https://github.com/bettyhabtesh/expressive-chat-bubbles">
-    <img src="https://img.shields.io/badge/⭐_Star_the_project-Express_your_support-ec83a8?style=for-the-badge" alt="Star the project" />
-  </a>
-</p>
-
----
-
-<p align="center">
-  Made with creativity, React, and a little bit of cuteness.   
-</p>
-
-<p align="center">
-  <strong>expressive-chat-bubbles</strong>
-  <br />
-  MIT License · Open Source
-</p>
+MIT License © Betty Habtesh

@@ -1,0 +1,17 @@
+{
+  "name": "Expressive Chat Bubbles",
+  "short_name": "Chat Bubbles",
+  "description": "A customizable React library for expressive, character-based chat bubbles.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbfaf8",
+  "theme_color": "#fbfaf8",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

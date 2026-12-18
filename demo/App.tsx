@@ -8,6 +8,7 @@ import {
 } from "expressive-chat-bubbles";
 import styles from "./App.module.css";
 import { BubbleStudio } from "./BubbleStudio";
+import { applySeo, FAQ_ITEMS, NPM_URL, REPO_URL } from "./seo";
 
 type Character = {
   id: string;
@@ -36,6 +37,7 @@ const NAV = [
   { id: "playground", label: "Playground" },
   { id: "studio", label: "Studio" },
   { id: "get-started", label: "Get started" },
+  { id: "faq", label: "FAQ" },
 ];
 
 const LENGTHS = {
@@ -70,8 +72,7 @@ export function App() {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
-    document.title =
-      route === "studio" ? "Bubble Studio · Expressive Bubbles" : "Expressive Bubbles · Chat bubbles with personality";
+    applySeo(route);
   }, [route]);
 
   if (route === "studio") {
@@ -161,8 +162,8 @@ function Landing() {
         <Section
           id="characters"
           eyebrow="The cast"
-          title="Nine characters, one component"
-          lead="Every character has its own shape, colours and artwork. Switching between them is a single prop."
+          title="Nine characters, one React component"
+          lead="Every character has its own shape, colours, and artwork. Switch between expressive chat bubble themes with a single variant prop."
         >
           <div className={styles.charGrid}>
             {CHARACTERS.map((c, i) => (
@@ -192,15 +193,35 @@ function Landing() {
         >
           <GetStarted />
         </Section>
+
+        <Section
+          id="faq"
+          eyebrow="FAQ"
+          title="Frequently asked questions"
+          lead="Common questions about using Expressive Chat Bubbles in React projects."
+        >
+          <Faq />
+        </Section>
       </main>
 
       <footer className={styles.footer}>
         <div className={styles.footerInner}>
-          <span className={styles.logo}>
-            <LogoMark />
-            <span>Expressive Bubbles</span>
-          </span>
-          <span className={styles.footerNote}>MIT licensed · Made for React 18+</span>
+          <div className={styles.footerBrand}>
+            <span className={styles.logo}>
+              <LogoMark />
+              <span>Expressive Bubbles</span>
+            </span>
+            <p className={styles.footerTagline}>
+              A customizable React chat bubble library for expressive, character-based messaging UI.
+            </p>
+          </div>
+          <nav className={styles.footerLinks} aria-label="Project links">
+            <a href={NPM_URL} target="_blank" rel="noopener noreferrer">npm</a>
+            <a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a>
+            <a href="https://github.com/bettyhabtesh/chat-bubbles/blob/main/README.md" target="_blank" rel="noopener noreferrer">Docs</a>
+            <a href="https://github.com/bettyhabtesh/chat-bubbles/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">MIT License</a>
+          </nav>
+          <span className={styles.footerNote}>© 2026 Betty Habtesh · Made for React 18+</span>
         </div>
       </footer>
     </div>
@@ -211,28 +232,36 @@ function Landing() {
 
 function Hero({ onStart, onStudio }: { onStart: () => void; onStudio: () => void }) {
   return (
-    <section className={styles.hero}>
+    <section className={styles.hero} aria-label="Expressive Chat Bubbles React chat bubble library">
       <div className={styles.heroInner}>
         <div className={styles.heroCopy}>
+          <p className={styles.eyebrow}>React chat bubble library</p>
           <h1 className={styles.heroTitle}>
             Chat bubbles with <span className={styles.heroAccent}>personality</span>.
           </h1>
           <p className={styles.heroLead}>
-            Give every message a character. Pigs, bunnies, divas and more, each with its own
-            shape and artwork, behind one simple <code>&lt;ChatBubble /&gt;</code>.
+            Expressive Chat Bubbles is a customizable React library for expressive, character-based
+            chat bubbles. Build messaging UI with animated themes, TypeScript support, and one simple{" "}
+            <code>&lt;ChatBubble /&gt;</code> component.
           </p>
           <div className={styles.heroActions}>
             <button type="button" className={`${styles.btn} ${styles.btnPrimary} ${styles.btnLg}`} onClick={onStart}>
               Get started <Icon name="arrow" />
             </button>
             <button type="button" className={`${styles.btn} ${styles.btnGhost} ${styles.btnLg}`} onClick={onStudio}>
-              Open the studio
+              Open Bubble Studio
             </button>
           </div>
           <CopyLine text={INSTALL} />
+          <p className={styles.heroMeta}>
+            Free and open source for React 18+.{" "}
+            <a className={styles.inlineLink} href={NPM_URL} target="_blank" rel="noopener noreferrer">View on npm</a>
+            {" · "}
+            <a className={styles.inlineLink} href={REPO_URL} target="_blank" rel="noopener noreferrer">Star on GitHub</a>
+          </p>
         </div>
 
-        <div className={styles.heroChatScene}>
+        <div className={styles.heroChatScene} aria-label="Animated React chat bubble preview">
           <LiveChat />
         </div>
       </div>
@@ -412,8 +441,8 @@ function StudioTeaser({ onOpen }: { onOpen: () => void }) {
             <span className={styles.eyebrow}>Bubble Studio</span>
             <h2 className={styles.sectionTitle}>Design a bubble that's all yours</h2>
             <p className={styles.sectionLead}>
-              A full editor in your browser. Start from a character or from scratch, then save
-              your designs or export them as code.
+              A full editor in your browser. Start from a built-in character or from scratch, upload your own assets,
+              then save your designs or export React code for your custom chat UI.
             </p>
             <ul className={styles.teaserList}>
               {points.map((p) => (
@@ -738,6 +767,26 @@ function Segmented(props: {
         >
           {o.label}
         </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------- FAQ */
+
+function Faq() {
+  return (
+    <div className={styles.faqList}>
+      {FAQ_ITEMS.map((item) => (
+        <details key={item.question} className={styles.faqItem}>
+          <summary className={styles.faqQuestion}>
+            <span>{item.question}</span>
+            <span className={styles.faqIcon} aria-hidden="true"><Icon name="arrow" /></span>
+          </summary>
+          <div className={styles.faqAnswer}>
+            <p>{item.answer}</p>
+          </div>
+        </details>
       ))}
     </div>
   );

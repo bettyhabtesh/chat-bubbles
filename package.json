@@ -1,9 +1,9 @@
 {
   "name": "expressive-chat-bubbles",
   "version": "1.0.5",
-  "description": "Expressive, character-based chat bubble components for React",
+  "description": "A customizable React library for expressive, character-based chat bubbles with built-in themes, TypeScript support, and a visual Bubble Studio.",
   "license": "MIT",
-  "author": "",
+  "author": "Betty Habtesh (https://github.com/bettyhabtesh)",
   "type": "module",
   "main": "./dist/expressive-chat-bubbles.js",
   "module": "./dist/expressive-chat-bubbles.js",
@@ -52,15 +52,27 @@
   },
   "keywords": [
     "react",
-    "chat",
-    "bubble",
-    "message",
-    "ui",
+    "react-chat-bubbles",
+    "chat-bubbles",
+    "react-chat-ui",
+    "chat-ui",
+    "messaging-ui",
+    "chat-components",
+    "custom-chat-bubbles",
     "typescript",
-    "character"
+    "react-components",
+    "chat-interface",
+    "ui-library",
+    "animated-chat-bubbles",
+    "character-chat",
+    "react-chat-components"
   ],
   "repository": {
     "type": "git",
-    "url": ""
+    "url": "git+https://github.com/bettyhabtesh/chat-bubbles.git"
+  },
+  "homepage": "https://chat-bubbles-five.vercel.app/",
+  "bugs": {
+    "url": "https://github.com/bettyhabtesh/chat-bubbles/issues"
   }
 }

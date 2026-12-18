@@ -1,0 +1,4 @@
+Replace this file's name with the verification file Google Search Console gives you.
+Example: google1234567890abcdef.html
+
+If Google gives you a meta-tag verification instead, add it to demo/index.html in the <head>.
