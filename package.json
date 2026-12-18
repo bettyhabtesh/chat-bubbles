@@ -1,6 +1,6 @@
 {
   "name": "expressive-chat-bubbles",
-  "version": "1.0.5",
+  "version": "1.0.6",
   "description": "A customizable React library for expressive, character-based chat bubbles with built-in themes, TypeScript support, and a visual Bubble Studio.",
   "license": "MIT",
   "author": "Betty Habtesh (https://github.com/bettyhabtesh)",
